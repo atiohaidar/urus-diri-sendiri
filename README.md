@@ -40,7 +40,7 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 | `public/js/sinkron.js` | Mesin sinkronisasi |
 | `public/js/editor.js`, `teks.js`, `naskah.js`, `cari.js` | Editor catatan dan cari di dalamnya |
 | `public/js/kunci.js` | Pengacakan catatan terkunci |
-| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js` | Layar: catatan, hari ini dan Check-in Maghrib, riwayatnya, halaman masuk, pengaturan |
+| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini dan Check-in Maghrib, riwayatnya, halaman masuk, pengaturan, impor |
 
 ## Tes
 

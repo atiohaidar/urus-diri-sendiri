@@ -224,6 +224,8 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .kabar button { min-height: 32px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .macet { max-width: 420px; margin: auto; padding: 24px; display: grid; gap: 12px; }
 
+.impor { display: grid; gap: 12px; } .impor .poin { overflow-wrap: anywhere; } .impor summary { cursor: pointer; font: 700 14px/1.6 var(--display); color: var(--text); padding: 8px 0; } .impor ol { margin: 0; padding-left: 20px; } .impor details .kecil { margin-top: 8px; }
+
 /* ---------- masuk ---------- */
 .masuk, [data-layar=masuk] :is(.daftar, .lembar, .bawah, .atas) { display: none !important; }
 [data-layar=masuk] .masuk { display: block !important; flex: 1; min-height: 0; overflow-y: auto; }

@@ -1,7 +1,7 @@
 // Menyimpan kerangka aplikasi supaya terbuka seketika, juga tanpa internet.
 // VERSI dan BERKAS diisi oleh `npm run versi`; jangan diubah manual.
-const VERSI = 'ef12fd755f';
-const BERKAS = ["/gaya.css","/ikon-192.png","/ikon-512.png","/ikon.svg","/","/js/atur.js","/js/cari.js","/js/catatan.js","/js/editor.js","/js/gabung.js","/js/hari.js","/js/kunci.js","/js/masuk.js","/js/naskah.js","/js/riwayat.js","/js/simpan.js","/js/sinkron.js","/js/teks.js","/js/tema.js","/js/ui.js","/js/utama.js","/manifest.webmanifest"];
+const VERSI = '1013140b7f';
+const BERKAS = ["/gaya.css","/ikon-192.png","/ikon-512.png","/ikon.svg","/","/js/atur.js","/js/cari.js","/js/catatan.js","/js/editor.js","/js/gabung.js","/js/hari.js","/js/impor.js","/js/kunci.js","/js/masuk.js","/js/naskah.js","/js/riwayat.js","/js/simpan.js","/js/sinkron.js","/js/teks.js","/js/tema.js","/js/ui.js","/js/utama.js","/manifest.webmanifest"];
 const NAMA = 'urus-diri-' + VERSI, HURUF = 'urus-diri-huruf';
 
 // Alamat ini dulu dipakai aplikasi lama. Kerangkanya masih tersimpan di HP, jadi langsung gantikan dan bersihkan.

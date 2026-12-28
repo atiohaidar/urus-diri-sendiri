@@ -43,6 +43,6 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
 
     # cadangan lama
     lama = {'notes': [], 'priorities': [], 'reflections': [{'id': 'f', 'date': '2026-01-03T11:00:00Z', 'winOfDay': 'menang', 'hurdle': 'hujan', 'smallChange': 'x', 'priorities': ['satu', '', 'dua'], 'images': ['https://contoh.test/a', 'javascript:alert(1)']}]}
-    x.evaluate("j=>import('/js/atur.js').then(m=>m.imporLama(j))", lama); d = isi(x)['hari-2026-01-03']
+    x.evaluate("j=>import('/js/impor.js').then(m=>m.imporLama(j))", lama); d = isi(x)['hari-2026-01-03']
     cek('impor check-in lama', d['rencana'] == 'satu\ndua' and d['tautan'] == 'https://contoh.test/a' and d['hambatan'] == 'hujan', d)
     cek('tanpa galat', not (galat + x.galat + y.galat), galat + x.galat + y.galat)

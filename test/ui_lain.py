@@ -33,7 +33,7 @@ with browser() as b:
     lama = {'notes': [{'id': 'n1', 'title': 'Ide', 'content': '<p>Halo <strong>dunia</strong></p><ol><li data-list="bullet">satu</li><li data-list="checked">dua</li></ol>', 'category': 'Kerja', 'createdAt': '2026-01-01T00:00:00Z', 'updatedAt': '2026-01-02T00:00:00Z'}],
       'priorities': [{'id': 'p1', 'text': 'tugas lama', 'completed': False, 'updatedAt': '2026-01-01T00:00:00Z'}], 'habits': [{'id': 'h1', 'name': 'Baca', 'frequency': 'daily', 'createdAt': '2026-01-01T00:00:00Z'}],
       'habitLogs': [{'id': 'x', 'habitId': 'h1', 'date': '2026-01-03', 'completed': True}], 'routines': [{'id': 'r1', 'activity': 'Subuh', 'startTime': '04:30'}], 'reflections': [{'id': 'f', 'date': '2026-01-03T11:00:00Z', 'winOfDay': 'menang', 'hurdle': '', 'smallChange': 'x'}], 'logs': []}
-    p = perangkat(b); n1 = p.evaluate("j=>import('/js/atur.js').then(m=>m.imporLama(j))", lama); n2 = p.evaluate("j=>import('/js/atur.js').then(m=>m.imporLama(j))", lama); d = isi(p)
+    p = perangkat(b); n1 = p.evaluate("j=>import('/js/impor.js').then(m=>m.imporLama(j))", lama); n2 = p.evaluate("j=>import('/js/impor.js').then(m=>m.imporLama(j))", lama); d = isi(p)
     cek('impor cadangan lama', d['l-n1']['teks'] == 'Ide\nHalo **dunia**\n- satu\n- [x] dua' and d['hari-2026-01-03'] == {'berhasil': 'menang', 'hambatan': '', 'besok': 'x', 'cek': {'l-h1': 1}}, [d.get('l-n1'), d.get('hari-2026-01-03')])
     cek('impor dua kali tidak menggandakan', n1 > 0 and n2 == 0, [n1, n2])
 

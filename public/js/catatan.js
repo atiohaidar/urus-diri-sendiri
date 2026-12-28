@@ -435,10 +435,10 @@ async function kecilkan(file) {
   return b;
 }
 /** Kecilkan dan simpan foto di perangkat; mengembalikan ID yang berhasil. */
-export async function simpanGambar(files) {
+export async function simpanGambar(files, diam) {
   const id = [];
   for (const f of files) {
-    try { const b = await kecilkan(f), i = idBaru('g'); await simpanFoto(i, b, true); id.push(i); } catch (e) { console.warn(e); kabar(`${f.name || 'Foto'} tidak bisa dibuka.`); }
+    try { const b = await kecilkan(f), i = idBaru('g'); await simpanFoto(i, b, true); id.push(i); } catch (e) { console.warn(e); if (!diam) kabar(`${f.name || 'Foto'} tidak bisa dibuka.`); }
   }
   return id;
 }
