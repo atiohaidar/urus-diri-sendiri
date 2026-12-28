@@ -78,6 +78,7 @@ export function bukaAturan() {
       el('section', {}, el('h2', {}, 'Tampilan'), el('div', { class: 'tiga', role: 'group', 'aria-label': 'Tema' }, [['sistem', 'Ikut perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) =>
         el('button', { type: 'button', 'aria-pressed': String((localStorage.tema || 'sistem') === k), onclick: () => { window.pasangTema(k); gambar(); } }, t))),
         el('label', { class: 'pilih' }, el('input', { type: 'checkbox', checked: localStorage.cekin !== 'sembunyi', onchange: e => { localStorage.cekin = e.target.checked ? 'tampil' : 'sembunyi'; dispatchEvent(new Event('ubah-tampilan')); } }), 'Tampilkan Check-in Maghrib di Hari ini')),
+      ...(window.urusAndroid?.aturan() || []),
       el('section', {}, el('h2', {}, 'Tulisanmu disimpan di mana'), el('ul', { class: 'poin' },
         el('li', {}, 'Selalu di perangkat ini. Kalau punya akun, salinannya juga ada di server aplikasi ini.'),
         el('li', {}, 'Tidak ada iklan, dan isinya tidak dikirim ke layanan lain.'),
@@ -97,7 +98,9 @@ const keB64 = b => new Promise(ok => { const r = new FileReader(); r.onload = ()
 async function ekspor() {
   const rekaman = [...s.semua.values()].map(({ id, jenis, isi }) => ({ id, jenis, isi })), foto = {};
   for (const r of rekaman) for (const i of [...[...(r.isi.teks || '').matchAll(/^!\[\]\(foto:([\w-]+)\)$/gm)].map(m => m[1]), ...idFoto(r.isi)]) { const b = await s.bacaFoto(i); if (b) foto[i] = await keB64(b); }
-  const u = URL.createObjectURL(new Blob([JSON.stringify({ aplikasi: 'urus-diri', versi: 2, rekaman, foto })], { type: 'application/json' }));
-  el('a', { href: u, download: `urus-diri-${tgl()}.json` }).click();
+  const berkas = new Blob([JSON.stringify({ aplikasi: 'urus-diri', versi: 2, rekaman, foto })], { type: 'application/json' }), nama = `urus-diri-${tgl()}.json`;
+  if (window.urusAndroid) return window.urusAndroid.simpanBerkas(berkas, nama);
+  const u = URL.createObjectURL(berkas);
+  el('a', { href: u, download: nama }).click();
   setTimeout(() => URL.revokeObjectURL(u), 60_000);
 }

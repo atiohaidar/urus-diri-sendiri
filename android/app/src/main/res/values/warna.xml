@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sama dengan token di public/gaya.css. -->
+<resources>
+    <color name="dasar">#F4F4F0</color>
+    <color name="kertas">#FCFCFA</color>
+    <color name="garis">#DADAD3</color>
+    <color name="teks">#292925</color>
+    <color name="redup">#6B6B64</color>
+    <color name="gelap">#1C1D1B</color>
+    <color name="di_gelap">#F4F4F0</color>
+    <color name="aksen">#5E8C7C</color>
+    <bool name="terang">true</bool>
+</resources>

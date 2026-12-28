@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dasar">#1A1B19</color>
+    <color name="kertas">#222320</color>
+    <color name="garis">#3A3B37</color>
+    <color name="teks">#E6E4DC</color>
+    <color name="redup">#9A988F</color>
+    <color name="gelap">#E6E4DC</color>
+    <color name="di_gelap">#1A1B19</color>
+    <color name="aksen">#7FAE9C</color>
+    <bool name="terang">false</bool>
+</resources>

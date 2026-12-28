@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="bicara" android:icon="@drawable/pintas_mik" android:shortcutShortLabel="@string/bicara">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.atiohaidar.urusdiri" android:targetClass="io.github.atiohaidar.urusdiri.Bicara" />
+    </shortcut>
+    <shortcut android:shortcutId="catat" android:icon="@drawable/pintas_tulis" android:shortcutShortLabel="@string/catat_cepat">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.atiohaidar.urusdiri" android:targetClass="io.github.atiohaidar.urusdiri.Catat" />
+    </shortcut>
+</shortcuts>
