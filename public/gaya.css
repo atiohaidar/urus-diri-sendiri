@@ -200,6 +200,7 @@ dialog.dekat { margin: 0; position: fixed; }
 .tanya form, .aturan form { display: grid; gap: 12px; }
 .tanya p { margin-top: 6px; }
 .tanya .tombol { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+.tanya .tombol.tegak { flex-direction: column; align-items: stretch; }
 .tombol.kiri { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 dialog input:not([type=file], [type=checkbox]) { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 16px; }
 dialog input[readonly] { color: var(--muted); }

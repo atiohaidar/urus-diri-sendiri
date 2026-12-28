@@ -60,7 +60,7 @@ export function jadwal(ms = 0) {
 
 async function jalan() {
   if (berjalan) { lagi = true; return; }
-  if (!s.meta.akun) return atur('lokal', 0);
+  if (!s.meta.akun) { tutupSesi(); return atur('lokal', 0); }
   if (status.kode === 'masuk') return;
   berjalan = true; lagi = false;
   try {
@@ -72,6 +72,7 @@ async function jalan() {
       const belum = await s.jumlahKotor();
       if (belum) atur('jalan', belum);
       await tarik(akun);
+      await s.satukanFolder();
       await dorong(akun);
       jeda = 0; status.putaran++; status.saat = Date.now();
       atur('beres', await s.jumlahKotor());
@@ -102,12 +103,33 @@ export function mulai() {
   jadwal();
 }
 
-/** cara: masuk | daftar | pulih. Dua yang terakhir mengembalikan kode pemulihan. */
-export async function masuk(cara, email, sandi, pulih) {
+// Keluar saat offline: sesinya masih hidup di server, jadi dimatikan begitu ada internet.
+let menutup;
+const tutupSesi = () => {
+  if (!localStorage.keluarNanti || !navigator.onLine) return;
+  return menutup ||= minta('/api/keluar', { method: 'POST' }).then(() => { delete localStorage.keluarNanti; }).catch(() => {}).finally(() => { menutup = null; });
+};
+
+/**
+ * cara: masuk | daftar | pulih. Dua yang terakhir mengembalikan kode pemulihan.
+ * `tanyaBawa(jumlah)` dipanggil kalau ada tulisan tanpa akun di sini: 'bawa', 'pisah', atau kosong untuk batal.
+ */
+export async function masuk(cara, email, sandi, pulih, tanyaBawa) {
+  await tutupSesi();                                          // jangan sampai mematikan sesi yang baru
   const { akun, kode } = await kirimJson('/api/' + cara, { email, sandi, kode: pulih });
   if (s.meta.akun && s.meta.akun.id !== akun.id) {
     await minta('/api/keluar', { method: 'POST' }).catch(() => {});
     throw new Error(`Perangkat ini masih menyimpan catatan ${s.meta.akun.email}. Keluar dulu dari akun itu.`);
+  }
+  const jumlah = !s.meta.akun && cara !== 'daftar' && tanyaBawa ? s.jumlahTulisan() : 0;
+  if (jumlah) {
+    const mau = await tanyaBawa(jumlah, akun.email);
+    if (!mau) {
+      await minta('/api/keluar', { method: 'POST' }).catch(() => { localStorage.keluarNanti = 1; });
+      if (kode) return kode;                               // sandinya sudah terlanjur diganti, jadi kodenya harus tetap tampil
+      throw new Error('Belum jadi masuk. Tulisan di sini tidak berubah.');
+    }
+    if (mau === 'pisah') await s.titipkan();
   }
   // Catatan sambutan yang belum disentuh tidak perlu ikut masuk ke akun yang sudah ada isinya.
   const sapaan = s.semua.get('c-selamat-datang');
@@ -120,9 +142,16 @@ export async function masuk(cara, email, sandi, pulih) {
 /** Ganti kata sandi, atau (tanpa `sandi`) minta kode pemulihan baru. */
 export const amankan = (lama, sandi) => kirimJson('/api/amankan', { lama, sandi }).then(r => r.kode);
 
+/** Usahakan semua terkirim sebelum keluar. Mengembalikan jumlah yang masih tersisa. */
+export async function kirimDulu() {
+  const selesai = Date.now() + 6000;
+  while (navigator.onLine && status.kode !== 'masuk' && Date.now() < selesai && await s.jumlahKotor()) { jeda = 0; jadwal(); await new Promise(r => setTimeout(r, 300)); }
+  return s.jumlahKotor();
+}
+
 export async function keluar() {
   // Server boleh tidak terjangkau; data di perangkat tetap harus bersih.
-  await minta('/api/keluar', { method: 'POST' }).catch(() => {});
+  await minta('/api/keluar', { method: 'POST' }).catch(() => { localStorage.keluarNanti = 1; });
   await kunci(() => s.kosongkan());
   atur('lokal', 0);
 }

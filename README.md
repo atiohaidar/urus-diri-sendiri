@@ -25,6 +25,10 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 
 Isinya diacak di perangkat dengan sandi kunci (PBKDF2 600.000 putaran, AES-256-GCM). Server hanya menerima acakannya, dan sandinya tidak disimpan di mana pun, jadi **kalau lupa, isinya tidak bisa dikembalikan**. Yang tidak ikut diacak: nama di daftar, folder, waktu, dan foto. Kalau dua perangkat mengubahnya bersamaan, kedua versi dibawa dan digabung saat kuncinya dibuka. Menghapus selamanya butuh sandinya; kalau lupa, buang saja ke Sampah dan catatannya terhapus sendiri setelah 30 hari. Versi sebelum dikunci bisa saja masih ada di cadangan otomatis D1 (Time Travel) sampai masanya habis.
 
+### Tulisan tanpa akun
+
+Saat masuk dan sudah ada tulisan di perangkat, aplikasi bertanya: bawa ke akun (digabung), atau simpan terpisah (muncul lagi setelah akun itu keluar). Membuat akun baru selalu membawa semuanya. Keluar membersihkan milik akun dari perangkat.
+
 ### Lupa kata sandi akun
 
 Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hanya kode itu yang bisa memasang kata sandi baru. Kode baru bisa dibuat dari Pengaturan selama masih masuk.
@@ -52,6 +56,7 @@ python test/ui_sinkron.py
 python test/ui_lain.py
 python test/ui_cekin.py
 python test/ui_aman.py              # kode pemulihan, ganti sandi, versi sebelumnya
+python test/ui_akun.py              # masuk, keluar, akun sama, akun beda
 python test/ui_cari.py
 python test/ui_kunci.py
 python test/ui_foto.py              # butuh pip install pillow

@@ -5,7 +5,8 @@ import { kanon, gabungIsi } from './gabung.js';
 let db;
 /** Semua rekaman hidup, di memori: id -> { id, jenis, isi, rev, kotor } */
 export const semua = new Map();
-export const meta = { akun: null, sampai: 0 };
+/** titip: jumlah tulisan tanpa akun yang sedang disimpan terpisah. */
+export const meta = { akun: null, sampai: 0, titip: 0 };
 
 const pendengar = new Set();
 export const saatUbah = f => { pendengar.add(f); return () => pendengar.delete(f); };
@@ -23,9 +24,10 @@ export const idBaru = awalan => awalan + Date.now().toString(36) + [...crypto.ge
 
 function buka() {
   return new Promise((ok, gagal) => {
-    const r = indexedDB.open('urus-diri-2', 2);
+    const r = indexedDB.open('urus-diri-2', 3);
     r.onupgradeneeded = e => {
-      r.result.createObjectStore('versi', { keyPath: 'no', autoIncrement: true }).createIndex('catatan', 'catatan');
+      if (e.oldVersion < 3) r.result.createObjectStore('titipan');
+      if (e.oldVersion < 2) r.result.createObjectStore('versi', { keyPath: 'no', autoIncrement: true }).createIndex('catatan', 'catatan');
       if (e.oldVersion) return;
       r.result.createObjectStore('rekaman', { keyPath: 'id' }).createIndex('kotor', 'kotor');
       r.result.createObjectStore('foto', { keyPath: 'id' }).createIndex('kotor', 'kotor');
@@ -92,7 +94,8 @@ function pasang(r) {
 }
 
 export async function muat() {
-  await transaksi(['rekaman', 'meta'], 'readonly', (rek, m) => {
+  await transaksi(['rekaman', 'meta', 'titipan'], 'readonly', (rek, m, titip) => {
+    titip.get('data').onsuccess = e => { meta.titip = e.target.result?.jumlah || 0; };
     rek.getAll().onsuccess = e => { semua.clear(); e.target.result.forEach(pasang); };
     m.get('akun').onsuccess = e => { meta.akun = e.target.result || null; };
     m.get('sampai').onsuccess = e => { meta.sampai = e.target.result || 0; };
@@ -267,11 +270,59 @@ export async function ulangDariAwal() {
   meta.sampai = 0;
 }
 
-/** Keluar akun: data dan penunjuk sinkronisasinya dihapus bersama, tidak pernah salah satu saja. */
+/** Keluar akun: data dan penunjuk sinkronisasinya dihapus bersama, lalu tulisan tanpa akun yang dititipkan kembali. */
 export async function kosongkan() {
-  await transaksi(['rekaman', 'foto', 'meta', 'versi'], 'readwrite', (...t) => t.slice(0, 4).forEach(s => s.clear()));
-  semua.clear(); meta.akun = null; meta.sampai = 0;
+  await transaksi(['rekaman', 'foto', 'versi', 'meta', 'titipan'], 'readwrite', (rek, foto, ver, m, titip) => {
+    [rek, foto, ver, m].forEach(s => s.clear());
+    titip.get('data').onsuccess = e => {
+      const d = e.target.result;
+      if (!d) return;
+      d.rekaman.forEach(r => rek.put(r)); d.foto.forEach(f => foto.put(f)); d.versi.forEach(v => ver.put(v));
+      titip.clear();
+    };
+  });
+  await muat();
   kanal?.postMessage('kosong');
+}
+
+// ---------- tulisan tanpa akun ----------
+/** Tulisan sungguhan di perangkat ini: folder, hari kosong, dan contoh yang belum disentuh tidak dihitung. */
+export const jumlahTulisan = () => [...semua.values()].filter(({ id, jenis, isi }) => jenis !== 'folder' && !(id === 'c-selamat-datang' && isi.dibuat === isi.diubah)
+  && (jenis !== 'hari' || Object.values(isi).some(x => x && (typeof x !== 'object' || Object.keys(x).length)))).length;
+
+/** Pisahkan semua tulisan tanpa akun, supaya tidak ikut ke akun yang akan masuk. Kembali sendiri setelah akun itu keluar. */
+export async function titipkan() {
+  const jumlah = jumlahTulisan();
+  await transaksi(['rekaman', 'foto', 'versi', 'titipan'], 'readwrite', (rek, foto, ver, titip) => {
+    const d = { jumlah }, ambil = { rekaman: rek, foto, versi: ver };
+    for (const [nama, toko] of Object.entries(ambil)) toko.getAll().onsuccess = e => {
+      d[nama] = e.target.result; toko.clear();
+      if (d.rekaman && d.foto && d.versi) titip.put(d, 'data');
+    };
+  });
+  const ids = [...semua.keys()];
+  semua.clear(); meta.titip = jumlah;
+  siarkan(ids, 'server');
+  kanal?.postMessage('kosong');
+}
+/** Berubah pikiran: gabungkan titipan ke akun yang sedang masuk. Aman diulang kalau terputus di tengah. */
+export async function bawaTitipan() {
+  const d = await transaksi(['titipan'], 'readonly', (t, balas) => { t.get('data').onsuccess = e => balas(e.target.result); });
+  if (!d) return;
+  for (const f of d.foto) await transaksi(['foto'], 'readwrite', t => { t.put({ ...f, kotor: 1 }); });
+  for (const r of d.rekaman) if (r.isi && !r.hapus && !(r.id === 'c-selamat-datang' && r.isi.dibuat === r.isi.diubah)) await tulis(r.id, r.jenis, r.isi, null);
+  await transaksi(['titipan'], 'readwrite', t => { t.clear(); });
+  meta.titip = 0;
+}
+/** Folder yang baru dibuat di sini tapi namanya sudah ada di akun: pakai yang di akun, jangan jadi dua. */
+export async function satukanFolder() {
+  const f = [...semua.values()].filter(r => r.jenis === 'folder'), nama = r => String(r.isi.nama || '').trim().toLowerCase();
+  for (const baru of f.filter(r => !r.rev)) {
+    const ada = f.find(r => r.rev && nama(r) === nama(baru));
+    if (!ada) continue;
+    for (const c of [...semua.values()]) if (c.isi.folder === baru.id) await tulis(c.id, c.jenis, { ...c.isi, folder: ada.id });
+    await hapus([baru.id]);
+  }
 }
 
 // ---------- foto ----------

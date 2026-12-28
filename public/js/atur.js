@@ -1,7 +1,7 @@
 // Pengaturan: akun, tampilan, impor, ekspor.
 import { idFoto } from './riwayat.js';
 import * as s from './simpan.js';
-import { status, saatStatus, masuk, keluar, amankan } from './sinkron.js';
+import { status, saatStatus, masuk, keluar, amankan, kirimDulu, jadwal } from './sinkron.js';
 import { dariHtml, dariPolos } from './teks.js';
 import { $, el, dialog, tanya, kabar, tgl, fmt } from './ui.js';
 
@@ -63,11 +63,15 @@ export function bukaAturan(mulai) {
       el('section', {}, el('h2', {}, akun ? 'Akun' : 'Simpan salinan dan buka di perangkat lain'),
         akun && el('p', {}, el('b', {}, akun.email), el('br'), ket),
         akun && !perlu && el('p', {}, 'Untuk membukanya di laptop atau HP lain, buka ', el('b', {}, location.host), ' lalu masuk dengan email yang sama.'),
+        akun && s.meta.titip > 0 && el('p', {}, `${s.meta.titip} tulisan yang dibuat tanpa akun disimpan terpisah di perangkat ini, dan muncul lagi setelah kamu keluar. `,
+          el('button', { type: 'button', class: 'polos', onclick: async e => { e.currentTarget.disabled = true; await s.bawaTitipan(); jadwal(); gambar(); kabar('Sudah dibawa ke akun ini.'); } }, 'Bawa ke akun ini')),
         perlu && formAkun(akun, (kode, email, cara) => { d.close(); if (kode) tampilKode(kode, email, cara === 'daftar' ? 'Akunmu sudah jadi' : 'Kata sandi sudah diganti', cara !== 'daftar'); else kabar('Berhasil masuk. Catatan sedang disinkronkan.'); }, mulai),
         el('div', { class: 'tombol kiri' }, akun && !perlu && el('button', { type: 'button', class: 'garis', onclick: () => bukaAman(true) }, 'Ganti kata sandi'), akun && !perlu && el('button', { type: 'button', class: 'garis', onclick: () => bukaAman(false) }, 'Kode pemulihan'),
-        akun && el('button', { type: 'button', class: 'garis', onclick: async () => {
-          const n = await s.jumlahKotor();
-          if (!await tanya('Keluar dari akun?', n ? `${n} perubahan BELUM terkirim ke server dan akan hilang. Sambungkan internet dulu kalau masih dibutuhkan.` : 'Catatan di perangkat ini dibersihkan. Salinannya aman di server.', n ? 'Tetap keluar' : 'Keluar', n > 0)) return;
+        akun && el('button', { type: 'button', class: 'garis', onclick: async e => {
+          const t = e.currentTarget; t.disabled = true;
+          const n = await kirimDulu(), nanti = s.meta.titip ? ` ${s.meta.titip} tulisan tanpa akun yang disimpan terpisah akan muncul lagi.` : '';
+          t.disabled = false;
+          if (!await tanya('Keluar dari akun?', n ? `${n} perubahan BELUM terkirim ke server dan akan hilang. ${status.kode === 'masuk' ? 'Masuk lagi dulu' : 'Sambungkan internet dulu'} kalau masih dibutuhkan.` : 'Catatan akun ini dibersihkan dari perangkat ini. Salinannya aman di server.' + nanti, n ? 'Tetap keluar' : 'Keluar', n > 0)) return;
           await keluar(); location.href = '/';
         } }, 'Keluar'))),
       el('section', {}, el('h2', {}, 'Tampilan'), el('div', { class: 'tiga', role: 'group', 'aria-label': 'Tema' }, [['sistem', 'Ikut perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) =>
@@ -85,6 +89,16 @@ export function bukaAturan(mulai) {
           el('button', { type: 'button', class: 'garis', onclick: ekspor }, 'Unduh cadangan'))));
   }
 }
+
+/** Perangkat bisa dipakai bergantian, jadi tulisan tanpa akun tidak dibawa masuk diam-diam. */
+const tanyaBawa = (n, email) => new Promise(ok => {
+  let mau;
+  const pilih = x => () => { mau = x; d.close(); };
+  const d = dialog('tanya', [el('h2', {}, `Ada ${n} tulisan di perangkat ini`), el('p', {}, 'Dibuat tanpa akun. Kalau punyamu, bawa ke ', el('b', {}, email), '. Semuanya digabung, tidak ada yang tertimpa.'),
+    el('p', {}, 'Kalau punya orang lain, simpan terpisah. Nanti muncul lagi setelah akun ini keluar.'),
+    el('div', { class: 'tombol tegak' }, el('button', { type: 'button', class: 'utama', onclick: pilih('bawa') }, 'Punyaku, bawa ke akun'), el('button', { type: 'button', class: 'garis', onclick: pilih('pisah') }, 'Simpan terpisah'), el('button', { type: 'button', class: 'polos', onclick: pilih() }, 'Batal masuk'))]);
+  d.addEventListener('close', () => ok(mau));
+});
 
 function formAkun(akun, saat, mulai) {
   let cara = 'masuk';
@@ -104,7 +118,7 @@ function formAkun(akun, saat, mulai) {
   pakai(mulai === 'daftar' ? 'daftar' : 'masuk');
   return el('form', { class: 'akun', onsubmit: async e => {
     e.preventDefault(); const label = kirim.textContent; kirim.disabled = true; kirim.textContent = 'Sebentar…'; galat.hidden = true;
-    try { saat(await masuk(cara, email.value, sandi.value, kode.value || undefined), email.value.trim(), cara); } catch (x) { galat.textContent = pesanGalat(x); galat.hidden = false; } finally { kirim.disabled = false; kirim.textContent = label; }
+    try { saat(await masuk(cara, email.value, sandi.value, kode.value || undefined, tanyaBawa), email.value.trim(), cara); } catch (x) { galat.textContent = pesanGalat(x); galat.hidden = false; } finally { kirim.disabled = false; kirim.textContent = label; }
   } }, !akun && el('p', {}, 'Akun tidak wajib. Gunanya supaya tulisanmu ada cadangannya, dan muncul di HP lain atau laptop. Emailnya hanya untuk masuk, tidak dikirimi apa-apa.'), ket, email, kode, wadahSandi, galat, el('div', { class: 'tombol kiri' }, kirim, ganti, lupa));
 }
 
