@@ -1,0 +1,286 @@
+// Penyimpanan di perangkat (IndexedDB). Semua tulisan masuk ke sini dulu, baru dikirim ke server.
+// Setiap perubahan membaca dan menulis dalam satu transaksi, jadi dua tab tidak saling menimpa.
+import { kanon, gabungIsi } from './gabung.js';
+
+let db;
+/** Semua rekaman hidup, di memori: id -> { id, jenis, isi, rev, kotor } */
+export const semua = new Map();
+export const meta = { akun: null, sampai: 0 };
+
+const pendengar = new Set();
+export const saatUbah = f => { pendengar.add(f); return () => pendengar.delete(f); };
+const siarkan = (ids, asal) => pendengar.forEach(f => f(ids, asal));
+
+const kanal = 'BroadcastChannel' in self ? new BroadcastChannel('urus-diri') : null;
+if (kanal) kanal.onmessage = async ({ data }) => {
+  if (data === 'kosong') { location.reload(); return; }
+  if (!db) return;
+  await bacaUlang(data);
+  siarkan(data, 'lain');
+};
+
+export const idBaru = awalan => awalan + Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(36).padStart(2, '0')).join('');
+
+function buka() {
+  return new Promise((ok, gagal) => {
+    const r = indexedDB.open('urus-diri-2', 2);
+    r.onupgradeneeded = e => {
+      r.result.createObjectStore('versi', { keyPath: 'no', autoIncrement: true }).createIndex('catatan', 'catatan');
+      if (e.oldVersion) return;
+      r.result.createObjectStore('rekaman', { keyPath: 'id' }).createIndex('kotor', 'kotor');
+      r.result.createObjectStore('foto', { keyPath: 'id' }).createIndex('kotor', 'kotor');
+      r.result.createObjectStore('meta');
+    };
+    r.onsuccess = () => {
+      r.result.onversionchange = () => r.result.close();
+      r.result.onclose = () => { db = null; };  // dibuka lagi saat dibutuhkan
+      ok(r.result);
+    };
+    r.onerror = () => gagal(r.error);
+    r.onblocked = () => gagal(new Error('Tutup tab lain dulu.'));
+  });
+}
+
+/** Jalankan `kerja` dalam satu transaksi; selesai hanya setelah benar-benar tersimpan. */
+async function transaksi(toko, mode, kerja) {
+  db ||= await buka();
+  return new Promise((ok, gagal) => {
+    const t = db.transaction(toko, mode, mode === 'readwrite' ? { durability: 'strict' } : undefined);
+    let hasil;
+    t.oncomplete = () => ok(hasil);
+    t.onerror = () => gagal(t.error);
+    t.onabort = () => gagal(t.error || new Error('Penyimpanan dibatalkan.'));
+    kerja(...toko.map(n => t.objectStore(n)), v => { hasil = v; }, t);
+  });
+}
+
+// ---------- versi sebelumnya ----------
+// Isi lama disimpan di perangkat ini, supaya paragraf yang terhapus masih bisa diambil lagi setelah aplikasi ditutup.
+const JEDA_VERSI = 600_000, MAKS_VERSI = 20, turunan = new Map();
+/** Tentukan apakah isi lama perlu disimpan: sebelum bagian yang agak panjang dihapus, atau tiap sepuluh menit. */
+function perluVersi(id, lama, baru) {
+  if (!lama?.teks?.trim() || lama.teks === baru?.teks || lama.kunci || baru?.kunci) return null;
+  const v = turunan.get(id) || { saat: 0 }, a = lama.teks.length, b = baru?.teks?.length || 0, ini = { teks: lama.teks, waktu: lama.diubah || Date.now() };
+  turunan.set(id, v);
+  if (b > a) v.sudah = false; else if (b < a && !v.sudah) v.puncak ||= ini;
+  let hasil = null;
+  if (v.puncak && v.puncak.teks.length - b >= 20) { hasil = v.puncak; v.sudah = true; v.puncak = null; }
+  else {
+    if (v.puncak && b >= v.puncak.teks.length) v.puncak = null;
+    if (Date.now() - v.saat > JEDA_VERSI) hasil = ini;
+  }
+  if (hasil) v.saat = Date.now();
+  return hasil;
+}
+function taruhVersi(toko, id, v) {
+  toko.index('catatan').getAll(id).onsuccess = e => {
+    const lama = e.target.result;
+    if (lama.at(-1)?.teks === v.teks) return;
+    toko.add({ catatan: id, teks: v.teks, waktu: v.waktu });
+    lama.slice(0, Math.max(0, lama.length + 1 - (v.teks.length > 200_000 ? 5 : MAKS_VERSI))).forEach(x => toko.delete(x.no));
+  };
+}
+const buangVersi = (toko, id) => { toko.index('catatan').getAllKeys(id).onsuccess = e => e.target.result.forEach(n => toko.delete(n)); };
+export const simpanVersi = (id, isi) => transaksi(['versi'], 'readwrite', v => taruhVersi(v, id, { teks: isi.teks, waktu: isi.diubah }));
+export const lupakanVersi = id => transaksi(['versi'], 'readwrite', v => buangVersi(v, id));
+export const versi = id => transaksi(['versi'], 'readonly', (v, balas) => { v.index('catatan').getAll(id).onsuccess = e => balas(e.target.result.reverse()); });
+
+const kemas = r => ({ id: r.id, jenis: r.jenis, isi: r.isi, rev: r.rev, kotor: !!r.kotor });
+function pasang(r) {
+  if (!r || r.hapus) return;
+  semua.set(r.id, kemas(r));
+}
+
+export async function muat() {
+  await transaksi(['rekaman', 'meta'], 'readonly', (rek, m) => {
+    rek.getAll().onsuccess = e => { semua.clear(); e.target.result.forEach(pasang); };
+    m.get('akun').onsuccess = e => { meta.akun = e.target.result || null; };
+    m.get('sampai').onsuccess = e => { meta.sampai = e.target.result || 0; };
+  });
+}
+
+const bacaUlang = ids => transaksi(['rekaman'], 'readonly', rek => ids.forEach(id => {
+  rek.get(id).onsuccess = e => { if (!menunggu.has(id)) { semua.delete(id); pasang(e.target.result); } };
+}));
+/** Tulisan yang belum selesai masuk disk: id -> jumlah. Selama itu, isi di memori yang dipercaya. */
+const menunggu = new Map();
+
+/**
+ * Simpan isi baru. `lihat` adalah isi yang terakhir dilihat penyunting; kalau di antaranya ada
+ * perubahan dari tab atau perangkat lain, keduanya digabung.
+ */
+export async function tulis(id, jenis, isi, lihat = semua.get(id)?.isi) {
+  // Memori diperbarui langsung supaya layar tidak menunggu disk.
+  const lama = semua.get(id);
+  semua.set(id, { id, jenis, isi, rev: lama?.rev || 0, kotor: true });
+  menunggu.set(id, (menunggu.get(id) || 0) + 1);
+  let r;
+  try {
+    r = await transaksi(['rekaman', 'versi'], 'readwrite', (rek, ver, balas) => {
+      rek.get(id).onsuccess = e => {
+        const r = e.target.result || { id, jenis, rev: 0 };
+        const baru = r.isi && !r.hapus && kanon(r.isi) !== kanon(lihat) ? gabungIsi(lihat, isi, r.isi) : isi;
+        if (!r.kotor) { r.dasar = r.isi || null; r.terkirim = null; }
+        const v = jenis === 'catatan' && perluVersi(id, r.isi, baru);
+        if (v) taruhVersi(ver, id, v);
+        if (baru.kunci) buangVersi(ver, id);                  // jangan tinggalkan isi lama yang terbaca
+        Object.assign(r, { isi: baru, kotor: 1, hapus: 0 });
+        rek.put(r);
+        balas(r);
+      };
+    });
+  } finally {
+    const n = menunggu.get(id) - 1;
+    if (n) menunggu.set(id, n); else menunggu.delete(id);
+  }
+  if (!menunggu.has(id)) pasang(r);
+  selesai([id], 'sini');
+}
+
+export async function hapus(ids) {
+  ids.forEach(id => semua.delete(id));
+  await transaksi(['rekaman', 'versi'], 'readwrite', (rek, ver) => ids.forEach(id => {
+    buangVersi(ver, id);
+    rek.get(id).onsuccess = e => {
+      const r = e.target.result;
+      if (!r) return;
+      if (!r.rev && !r.terkirim) return rek.delete(id);   // belum pernah sampai server
+      if (!r.kotor) { r.dasar = r.isi; r.terkirim = null; }
+      rek.put({ ...r, isi: null, hapus: 1, kotor: 1 });
+    };
+  }));
+  selesai(ids, 'sini');
+}
+
+function selesai(ids, asal) {
+  siarkan(ids, asal);
+  kanal?.postMessage(ids);
+}
+
+// ---------- dipakai mesin sinkronisasi ----------
+const MAKS_ISI = 600_000;
+
+/** Ambil sebagian rekaman yang belum terkirim, dan catat apa persisnya yang akan dikirim. */
+export function siapKirim(maksJumlah = 100, maksHuruf = 500_000) {
+  return transaksi(['rekaman'], 'readwrite', (rek, balas) => {
+    const paket = []; let huruf = 0;
+    balas(paket);
+    rek.index('kotor').openCursor(1).onsuccess = e => {
+      const c = e.target.result;
+      if (!c) return;
+      const r = c.value, isi = r.hapus ? null : kanon(r.isi);
+      if (isi && new Blob([isi]).size > MAKS_ISI) return c.continue();   // jangan sampai menahan yang lain
+      huruf += isi?.length || 0;
+      if (paket.length && (huruf > maksHuruf || paket.length >= maksJumlah)) return;
+      r.terkirim = isi;
+      r.kode = idBaru('').slice(-7);
+      c.update(r);
+      paket.push({ id: r.id, jenis: r.jenis, isi, hapus: !!r.hapus, dasar: r.rev, kode: r.kode });
+      c.continue();
+    };
+  });
+}
+
+/** Server menerima kiriman. Kalau sementara itu isinya berubah lagi, tetap ditandai belum terkirim. */
+export async function sudahKirim(paket, terima) {
+  const rev = new Map(terima.map(t => [t.id, t.rev]));
+  await transaksi(['rekaman'], 'readwrite', rek => paket.filter(p => rev.has(p.id)).forEach(p => {
+    rek.get(p.id).onsuccess = e => {
+      const r = e.target.result;
+      if (!r || r.rev >= rev.get(p.id)) return;
+      r.rev = rev.get(p.id);
+      if ((r.hapus ? null : kanon(r.isi)) === p.isi) {
+        if (r.hapus) return rek.delete(r.id);
+        delete r.kotor; delete r.dasar; delete r.terkirim; delete r.kode;
+      } else {
+        r.dasar = p.isi && JSON.parse(p.isi); r.terkirim = null;
+      }
+      rek.put(r);
+      const m = semua.get(r.id);
+      if (m) { m.rev = r.rev; m.kotor = !!r.kotor; }
+    };
+  }));
+}
+
+/** Terapkan versi dari server. `sampai` disimpan di transaksi yang sama, jadi tidak ada yang terlewat. */
+export async function terima(baris, akunId, sampai) {
+  const berubah = await transaksi(['rekaman', 'meta', 'versi'], 'readwrite', (rek, m, ver, balas, t) => {
+    const ids = [];
+    balas(ids);
+    m.get('akun').onsuccess = e => {
+      if (e.target.result?.id !== akunId) return t.abort();   // akun sudah diganti di tengah jalan
+      if (sampai !== undefined) m.put(sampai, 'sampai');
+      for (const b of baris) rek.get(b.id).onsuccess = e => {
+        const r = e.target.result;
+        if (r && r.rev >= b.rev) return;                      // kiriman kita sendiri
+        const isi = b.hapus ? null : JSON.parse(b.isi);
+        const bersih = { id: b.id, jenis: b.jenis, isi, rev: b.rev };
+        const v = b.jenis === 'catatan' && isi && perluVersi(b.id, r?.isi, isi);
+        if (v) taruhVersi(ver, b.id, v);
+        if (isi?.kunci) buangVersi(ver, b.id);
+        if (!r || !r.kotor) {
+          if (b.hapus) { if (!r) return; rek.delete(b.id); } else rek.put(bersih);
+        } else if (b.hapus) {
+          if (r.hapus) rek.delete(b.id);
+          else return rek.put({ ...r, rev: b.rev, dasar: null, terkirim: null });  // masih ditulis di sini: hidup lagi
+        } else if (r.hapus) {
+          if (r.terkirim === null && kanon(r.dasar) === b.isi) return rek.put({ ...r, rev: b.rev });
+          rek.put(bersih);                                    // disunting di tempat lain: batal dihapus
+        } else {
+          // Jawaban server sempat hilang padahal kiriman kita sampai: dasarnya adalah kiriman itu,
+          // juga kalau sesudahnya perangkat lain sudah menulis lagi di atasnya.
+          const sampaiSana = r.terkirim && (r.terkirim === b.isi || r.kode && (b.jejak || '').split(',').includes(r.kode));
+          const dasar = sampaiSana ? JSON.parse(r.terkirim) : r.dasar;
+          const jadi = gabungIsi(dasar, r.isi, isi);
+          if (kanon(jadi) === b.isi) rek.put(bersih);
+          else rek.put({ ...r, isi: jadi, rev: b.rev, dasar: isi, terkirim: null, kotor: 1 });
+        }
+        ids.push(b.id);
+      };
+    };
+  });
+  if (sampai !== undefined) meta.sampai = sampai;
+  if (berubah.length) { await bacaUlang(berubah); selesai(berubah, 'server'); }
+  return berubah.length;
+}
+
+export const jumlahKotor = () => transaksi(['rekaman', 'foto'], 'readonly', (rek, foto, balas) => {
+  let n = 0;
+  const tambah = e => balas(n += e.target.result);
+  rek.index('kotor').count(1).onsuccess = tambah;
+  foto.index('kotor').count(1).onsuccess = tambah;
+});
+
+export async function pasangAkun(akun) {
+  await transaksi(['meta'], 'readwrite', m => { m.put(akun, 'akun'); m.put(meta.sampai, 'sampai'); });
+  meta.akun = akun;
+}
+
+/** Database server diganti atau dipulihkan: tarik ulang semua, dan kirim ulang yang ada di sini. */
+export async function ulangDariAwal() {
+  await transaksi(['rekaman', 'foto', 'meta'], 'readwrite', (rek, foto, m) => {
+    m.put(0, 'sampai');
+    const kotori = lebih => e => { const c = e.target.result; if (!c) return; c.update({ ...c.value, kotor: 1, ...lebih }); c.continue(); };
+    rek.openCursor().onsuccess = kotori({ rev: 0, dasar: null, terkirim: null });
+    foto.openCursor().onsuccess = kotori({});
+  });
+  meta.sampai = 0;
+}
+
+/** Keluar akun: data dan penunjuk sinkronisasinya dihapus bersama, tidak pernah salah satu saja. */
+export async function kosongkan() {
+  await transaksi(['rekaman', 'foto', 'meta', 'versi'], 'readwrite', (...t) => t.slice(0, 4).forEach(s => s.clear()));
+  semua.clear(); meta.akun = null; meta.sampai = 0;
+  kanal?.postMessage('kosong');
+}
+
+// ---------- foto ----------
+export const simpanFoto = (id, blob, kotor) =>
+  blob.arrayBuffer().then(data => transaksi(['foto'], 'readwrite', f => { f.put({ id, tipe: blob.type, data, ...(kotor && { kotor: 1 }) }); }));
+export const bacaFoto = id => transaksi(['foto'], 'readonly', (f, balas) => {
+  f.get(id).onsuccess = e => balas(e.target.result && new Blob([e.target.result.data], { type: e.target.result.tipe }));
+});
+export const fotoKotor = () => transaksi(['foto'], 'readonly', (f, balas) => { f.index('kotor').get(1).onsuccess = e => balas(e.target.result); });
+export const fotoTerkirim = id => transaksi(['foto'], 'readwrite', f => {
+  f.get(id).onsuccess = e => { const r = e.target.result; if (r) { delete r.kotor; f.put(r); } };
+});

@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Pages, alamatnya urus-diri-sendiri.pages.dev. Isi dist/ dibuat oleh `npm run build`.
+  "name": "urus-diri-sendiri",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "urus-diri", "database_id": "a7043304-4bff-4944-b0c3-447356202307", "migrations_dir": "migrations" }
+  ],
+  // "buka": siapa pun bisa membuat akun. Isi selain itu untuk menutup pendaftaran.
+  "vars": { "DAFTAR": "buka" }
+}

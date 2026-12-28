@@ -1,0 +1,20 @@
+{
+  "name": "Urus Diri",
+  "short_name": "Urus Diri",
+  "description": "Catatan dan hari kamu, di semua perangkat.",
+  "lang": "id",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F4F0",
+  "theme_color": "#FCFCFA",
+  "icons": [
+    { "src": "/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Catatan baru", "url": "/#/baru" },
+    { "name": "Hari ini", "url": "/#/hari" }
+  ]
+}

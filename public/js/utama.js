@@ -1,0 +1,77 @@
+import { muat, semua, tulis } from './simpan.js';
+import { mulai, saatStatus } from './sinkron.js';
+import * as catatan from './catatan.js';
+import { siapkanHari, bukaHari, tutupHari } from './hari.js';
+import { bukaAturan, TEKS_STATUS } from './atur.js';
+import { $, el, kabar } from './ui.js';
+
+const lebar = matchMedia('(min-width: 860px)');
+
+let asal = '#/hari';                       // halaman sebelum membuka catatan, tujuan tombol kembali
+function rute() {
+  const [, bagian, id] = location.hash.split('/');
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  const layar = bagian !== 'catatan' ? 'hari' : id ? 'catatan' : 'daftar';
+  document.body.dataset.layar = layar;
+  if (layar === 'hari') {
+    catatan.bukaCatatan(null);
+    bukaHari(/^\d{4}-\d\d-\d\d$/.test(id || '') ? id : undefined);
+  } else { tutupHari(); catatan.bukaCatatan(id || null); }
+  if (layar !== 'catatan') asal = layar === 'hari' ? location.hash || '#/hari' : '#/catatan';
+  $('#kembali').href = asal; $('#kembali span').textContent = asal === '#/catatan' ? 'Catatan' : 'Hari ini';
+  document.querySelectorAll('[data-ke]').forEach(a => a.dataset.ke === (layar === 'hari' ? 'hari' : 'catatan') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  catatan.gambarDaftar();
+}
+
+async function sapa() {
+  try { if (localStorage.sudahSapa) return; localStorage.sudahSapa = '1'; } catch { return; }
+  if (semua.size) return;
+  const kini = Date.now();
+  await tulis('c-selamat-datang', 'catatan', { dibuat: kini, diubah: kini, teks: 'Contoh catatan\nIni contoh, boleh diubah atau dibuang. Baris paling atas otomatis jadi judul.\n\n- [x] Buka Urus Diri\n- [ ] Ketuk kotak ini untuk mencentang\n- [ ] Ketuk “Tulis” untuk membuat catatanmu sendiri\n\nTidak ada tombol simpan. Semua yang kamu ketik langsung tersimpan, juga saat tidak ada internet.' });
+}
+
+function pasangPekerja() {
+  if (!('serviceWorker' in navigator)) return;
+  const adaLama = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js').then(r => {
+    const tawarkan = w => { if (w && adaLama) kabar('Versi baru sudah siap.', 'Muat ulang', () => w.postMessage('pakai')); };
+    tawarkan(r.waiting);
+    r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') tawarkan(w); }); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+  if (adaLama) navigator.serviceWorker.addEventListener('controllerchange', async () => { await catatan.simpanSekarang(); location.reload(); });
+}
+
+async function jalankan() {
+  try { await muat(); } catch (e) {
+    console.error(e);
+    document.body.replaceChildren(el('div', { class: 'macet' }, el('h1', {}, 'Penyimpanan tidak bisa dibuka'), el('p', {}, 'Browser ini menolak menyimpan data, biasanya karena mode penyamaran atau penyimpanan penuh. Catatan tidak akan aman, jadi aplikasi dihentikan dulu.'), el('button', { class: 'utama', onclick: () => location.reload() }, 'Coba lagi')));
+    return;
+  }
+  await sapa();
+  catatan.siapkan(); siapkanHari();
+  addEventListener('hashchange', rute);
+  rute();
+  saatStatus(({ kode, belum }) => {
+    $('#status-teks').textContent = TEKS_STATUS[kode](belum);
+    document.body.dataset.sinkron = kode;
+    document.querySelectorAll('.ket').forEach(k => { k.textContent = { offline: 'Offline', masuk: 'Masuk lagi', gagal: 'Belum terkirim' }[kode] || ''; });
+    document.querySelectorAll('.buka-atur').forEach(b => b.setAttribute('aria-label', 'Pengaturan. ' + TEKS_STATUS[kode](belum)));
+  });
+  $('#status').addEventListener('click', bukaAturan);
+  document.querySelectorAll('.buka-atur').forEach(b => b.addEventListener('click', bukaAturan));
+  addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (document.body.dataset.layar !== 'daftar') location.hash = '#/catatan'; setTimeout(() => $('#cari').select()); }
+    if (e.altKey && e.code === 'KeyN') { e.preventDefault(); catatan.catatanBaru(); }
+  });
+  // iPhone tidak mengecilkan halaman saat papan ketik muncul; samakan tingginya sendiri.
+  const vv = window.visualViewport;
+  if (vv) { const f = () => { document.documentElement.style.setProperty('--tinggi', vv.height + 'px'); document.body.toggleAttribute('data-ketik', innerHeight - vv.height > 150 || screen.height - vv.height > 400 && document.activeElement === $('#editor') && innerWidth < 860); if (vv.offsetTop) scrollTo(0, 0); }; vv.addEventListener('resize', f); f(); }
+  mulai();
+  pasangPekerja();
+  navigator.storage?.persist?.().catch(() => {});
+  // Huruf dimuat belakangan supaya tidak menahan tampilan; tanpa internet, huruf bawaan yang dipakai.
+  document.head.append(el('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Inter:wght@400;500;600;700&display=swap' }));
+  if (location.hash === '#/baru') { history.replaceState(null, '', '#/catatan'); catatan.catatanBaru(); }
+}
+jalankan();
