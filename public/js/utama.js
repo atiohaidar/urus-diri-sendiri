@@ -74,6 +74,7 @@ async function jalankan() {
   // iPhone tidak mengecilkan halaman saat papan ketik muncul; samakan tingginya sendiri.
   const vv = window.visualViewport;
   if (vv) { const f = () => { document.documentElement.style.setProperty('--tinggi', vv.height + 'px'); document.body.toggleAttribute('data-ketik', innerHeight - vv.height > 150 || screen.height - vv.height > 400 && document.activeElement === $('#editor') && innerWidth < 860); if (vv.offsetTop) scrollTo(0, 0); }; vv.addEventListener('resize', f); f(); }
+  if (window.AndroidUrusDiri) await import('./android.js').then(a => a.pasang()).catch(console.error);   // hanya di aplikasi Android
   mulai();
   pasangPekerja();
   navigator.storage?.persist?.().catch(() => {});

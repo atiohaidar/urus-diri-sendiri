@@ -332,6 +332,7 @@ export const bacaFoto = id => transaksi(['foto'], 'readonly', (f, balas) => {
   f.get(id).onsuccess = e => balas(e.target.result && new Blob([e.target.result.data], { type: e.target.result.tipe }));
 });
 export const fotoKotor = () => transaksi(['foto'], 'readonly', (f, balas) => { f.index('kotor').get(1).onsuccess = e => balas(e.target.result); });
+export const fotoKotorSemua = maks => transaksi(['foto'], 'readonly', (f, balas) => { f.index('kotor').getAll(1, maks).onsuccess = e => balas(e.target.result); });
 export const fotoTerkirim = id => transaksi(['foto'], 'readwrite', f => {
   f.get(id).onsuccess = e => { const r = e.target.result; if (r) { delete r.kotor; f.put(r); } };
 });

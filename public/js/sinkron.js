@@ -50,6 +50,8 @@ async function dorong(akun) {
   }
 }
 
+/** Diisi aplikasi Android (android.js): ditunggu sebelum setiap putaran. */
+export const pengait = { sebelum: null };
 let pewaktu, jeda = 0, berjalan = false, lagi = false;
 
 /** Minta sinkron sebentar lagi. Panggilan beruntun digabung jadi satu. */
@@ -67,6 +69,7 @@ async function jalan() {
     if (!navigator.onLine) { atur('offline', await s.jumlahKotor()); return; }
     // Hanya satu tab yang menyinkronkan pada satu waktu.
     await kunci(async () => {
+      await pengait.sebelum?.();
       const akun = s.meta.akun?.id;
       if (!akun) return;
       const belum = await s.jumlahKotor();

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries><package android:name="io.github.atiohaidar.urusdiri" /></queries>
+    <application android:label="Suara tiruan" android:hasCode="true">
+        <service android:name=".Suara" android:exported="true"><intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter></service>
+    </application>
+</manifest>

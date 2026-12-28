@@ -143,6 +143,7 @@ function ubahRutin(id) {
   const lama = semua.get(id)?.isi;
   const nama = el('input', { type: 'text', 'aria-label': 'Nama rutin', maxlength: '120', placeholder: 'Misalnya: baca 10 halaman', required: true }), jam = el('input', { type: 'time', 'aria-label': 'Jam' });
   nama.value = lama?.nama || ''; jam.value = lama?.jam || '';
+  const ingat = window.urusAndroid?.ingatRutin(lama);
   const pilih = new Set(lama?.hari?.length ? lama.hari : URUT);
   const tombol = URUT.map(h => el('button', { type: 'button', 'aria-pressed': String(pilih.has(h)), onclick: e => { if (pilih.has(h)) pilih.delete(h); else pilih.add(h); e.currentTarget.setAttribute('aria-pressed', String(pilih.has(h))); } }, HARI[h]));
   const d = dialog('tanya', el('form', { onsubmit: e => {
@@ -150,10 +151,10 @@ function ubahRutin(id) {
     if (!nama.value.trim() || !pilih.size) return;
     d.close();
     const dasar = semua.get(id)?.isi || { mulai: hari < tgl() ? hari : tgl() };
-    tulis(id || idBaru('r'), 'rutin', { ...dasar, nama: nama.value.trim(), jam: jam.value, hari: pilih.size === 7 ? [] : [...pilih].sort() });
+    tulis(id || idBaru('r'), 'rutin', { ...dasar, nama: nama.value.trim(), jam: jam.value, hari: pilih.size === 7 ? [] : [...pilih].sort(), ...ingat?.nilai() });
   } }, el('h2', {}, lama ? 'Ubah rutin' : 'Rutin baru'), nama, el('label', { class: 'isian' }, 'Jam, boleh kosong', jam), el('div', { class: 'pilih-hari', role: 'group', 'aria-label': 'Hari' }, tombol),
   el('button', { type: 'button', class: 'garis', onclick: () => { pilih.clear(); [1, 2, 3, 4, 5].forEach(h => pilih.add(h)); URUT.forEach((h, i) => tombol[i].setAttribute('aria-pressed', String(pilih.has(h)))); } }, 'Hari kerja saja'),
-  el('p', { class: 'redup' }, 'Jam hanya untuk mengurutkan. Urus Diri belum bisa membunyikan alarm, jadi untuk obat dan janji penting tetap pasang alarm HP.'),
+  ingat?.unsur || el('p', { class: 'redup' }, 'Jam hanya untuk mengurutkan. Urus Diri belum bisa membunyikan alarm, jadi untuk obat dan janji penting tetap pasang alarm HP.'),
   el('div', { class: 'tombol' }, lama && el('button', { type: 'button', class: 'polos bahaya', onclick: async () => {
     d.close();
     if (await tanya(`Berhenti dari “${lama.nama}”?`, 'Centang di hari-hari sebelumnya tetap tersimpan.', 'Berhentikan') && semua.has(id)) tulis(id, 'rutin', { ...semua.get(id).isi, arsip: tgl() });

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nama">Urus Diri</string>
+    <string name="catat_cepat">Catat cepat</string>
+    <string name="bicara">Bicara</string>
+    <string name="simpan">Simpan</string>
+    <string name="batal">Batal</string>
+    <string name="tulis_di_sini">Tulis di sini</string>
+</resources>

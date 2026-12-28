@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Kunci penanda tangan tidak pernah masuk git; tempatnya di luar repo (lihat README).
+*.jks
+*.keystore
+kunci.properties
+*.apk
