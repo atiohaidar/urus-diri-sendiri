@@ -3,6 +3,7 @@ import { mulai, saatStatus } from './sinkron.js';
 import * as catatan from './catatan.js';
 import { siapkanHari, bukaHari, tutupHari } from './hari.js';
 import { bukaAturan, TEKS_STATUS } from './atur.js';
+import { bukaMasuk, tutupMasuk } from './masuk.js';
 import { $, el, kabar } from './ui.js';
 
 const lebar = matchMedia('(min-width: 860px)');
@@ -11,6 +12,12 @@ let asal = '#/hari';                       // halaman sebelum membuka catatan, t
 function rute() {
   const [, bagian, id] = location.hash.split('/');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  if (bagian === 'masuk' || bagian === 'daftar') {
+    document.body.dataset.layar = 'masuk';
+    tutupHari(); catatan.bukaCatatan(null);
+    return bukaMasuk(bagian, asal);
+  }
+  tutupMasuk();
   const layar = bagian !== 'catatan' ? 'hari' : id ? 'catatan' : 'daftar';
   document.body.dataset.layar = layar;
   if (layar === 'hari') {
@@ -58,8 +65,8 @@ async function jalankan() {
     document.querySelectorAll('.ket').forEach(k => { k.textContent = { offline: 'Offline', masuk: 'Masuk lagi', gagal: 'Belum terkirim' }[kode] || ''; });
     document.querySelectorAll('.buka-atur').forEach(b => b.setAttribute('aria-label', 'Pengaturan. ' + TEKS_STATUS[kode](belum)));
   });
-  $('#status').addEventListener('click', bukaAturan);
-  document.querySelectorAll('.buka-atur').forEach(b => b.addEventListener('click', bukaAturan));
+  $('#status').addEventListener('click', () => bukaAturan());
+  document.querySelectorAll('.buka-atur').forEach(b => b.addEventListener('click', () => bukaAturan()));
   addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (document.body.dataset.layar !== 'daftar') location.hash = '#/catatan'; setTimeout(() => $('#cari').select()); }
     if (e.altKey && e.code === 'KeyN') { e.preventDefault(); catatan.catatanBaru(); }

@@ -2,7 +2,6 @@
 import { semua, tulis, hapus, idBaru, saatUbah } from './simpan.js';
 import { catatanBaru, simpanGambar, terakhir } from './catatan.js';
 import { status, saatStatus } from './sinkron.js';
-import { bukaAturan } from './atur.js';
 import { bukaRiwayat, gambarFoto, idFoto, terisi } from './riwayat.js';
 import { Naskah } from './naskah.js';
 import { $, el, ikon, tgl, dariTgl, geser, fmt, dialog, tanya, kabar } from './ui.js';
@@ -219,7 +218,7 @@ export function siapkanHari() {
       el('span'), ikon('lanjut')),
     el('p', { class: 'niat', id: 'h-kecil', hidden: true }),
     el('div', { id: 'h-bagian-catatan', class: 'terakhir' }, el('div', { class: 'judul-baris' }, el('h2', {}, 'Catatan terakhir'), el('a', { class: 'polos', href: '#/catatan' }, 'Lihat semua')), el('div', { id: 'h-terakhir' })),
-    el('div', { class: 'aman', id: 'h-aman', hidden: true }, el('p', {}, el('b', {}, 'Sudah tersimpan, tapi baru di perangkat ini.'), ' Kalau hilang atau rusak, tulisanmu ikut hilang. Dengan akun, ada salinannya dan bisa dibuka dari laptop atau HP lain.'), el('button', { type: 'button', class: 'garis', onclick: () => bukaAturan('daftar') }, 'Buat akun')),
+    el('div', { class: 'aman', id: 'h-aman', hidden: true }, el('p', {}, el('b', {}, 'Sudah tersimpan, tapi baru di perangkat ini.'), ' Kalau hilang atau rusak, tulisanmu ikut hilang. Dengan akun, ada salinannya dan bisa dibuka dari laptop atau HP lain.'), el('div', { class: 'tombol kiri' }, el('a', { class: 'garis', href: '#/daftar' }, 'Buat akun'), el('a', { class: 'polos', href: '#/masuk' }, 'Masuk'))),
     el('div', { class: 'dua' }, el('div', {},
     el('section', {}, el('h2', {}, 'Tugas'), el('ul', { class: 'cek', id: 'h-tugas' }),
       el('form', { class: 'tambah', onsubmit: e => {

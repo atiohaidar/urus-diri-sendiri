@@ -5,8 +5,8 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     g = perangkat(b, hp=True); k = g.keyboard; email = f'uji-{uuid.uuid4().hex[:8]}@uji.test'
     T = lambda nama: g.get_by_role('button', name=nama, exact=True)
     tulis(g, 'c1', 'catatan', {'teks': 'Rapat\nCuti bersama diumumkan Jumat\nBawa laptop', 'dibuat': 1, 'diubah': 1})
-    g.locator('#h-aman button').click(); g.fill('input[type=email]', email); g.fill('dialog .sandi input', SANDI)
-    T('Lihat').click(); cek('sandi bisa dilihat', g.locator('dialog .sandi input').get_attribute('type') == 'text')
+    g.locator('#h-aman a', has_text='Buat akun').click(); g.fill('#m-email', email); g.fill('#m-sandi', SANDI)
+    T('Lihat').click(); cek('sandi bisa dilihat', g.get_attribute('#m-sandi', 'type') == 'text')
     g.locator('form.akun .utama').click(); g.wait_for_selector('.kode'); kode = g.inner_text('.kode')
     cek('kode pemulihan muncul', re.fullmatch(r'(\w{5}-){3}\w{5}', kode), kode)
     tunggu(g, "document.querySelector('dialog [role=status]').textContent.includes('sudah ada di server')"); cek('bukti sampai di server', True); T('Sudah saya simpan').click()
@@ -25,8 +25,8 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     h.evaluate("import('/js/sinkron.js').then(m=>m.jadwal())"); tunggu(h, "document.body.dataset.sinkron==='masuk'"); cek('perangkat lain diminta masuk lagi, catatannya tetap ada', 'c1' in isi(h))
     beres(g); cek('perangkat ini tetap masuk', g.evaluate("document.body.dataset.sinkron") == 'beres')
     # lupa sandi
-    p = perangkat(b, hp=True); p.locator('#hari .buka-atur').click(); TP = lambda n: p.get_by_role('button', name=n, exact=True)
-    TP('Lupa kata sandi').click(); p.fill('input[type=email]', email); p.get_by_label('Kode pemulihan').fill('AAAAA-AAAAA-AAAAA-AAAAA'); p.fill('dialog .sandi input', 'sandi-baru-2'); TP('Pasang kata sandi baru').click()
+    p = perangkat(b, hp=True); p.locator('#hari .buka-atur').click(); p.locator('dialog a', has_text='Masuk').click(); TP = lambda n: p.get_by_role('button', name=n, exact=True)
+    TP('Lupa kata sandi').click(); p.fill('#m-email', email); p.get_by_label('Kode pemulihan').fill('AAAAA-AAAAA-AAAAA-AAAAA'); p.fill('#m-sandi', 'sandi-baru-2'); TP('Pasang kata sandi baru').click()
     p.wait_for_selector('.galat:visible'); cek('kode salah ditolak', 'salah' in p.inner_text('.galat:visible'))
     p.get_by_label('Kode pemulihan').fill(kode.lower().replace('-', ' ')); TP('Pasang kata sandi baru').click(); p.wait_for_selector('.kode'); cek('kode baru diberikan', p.inner_text('.kode') != kode); TP('Sudah saya simpan').click(); beres(p)
     cek('catatan kembali semua', 'Cuti bersama' in isi(p)['c1']['teks'], isi(p))

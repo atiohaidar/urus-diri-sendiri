@@ -1,9 +1,9 @@
 """Pindah-pindah akun di satu perangkat: tulisan tanpa akun, akun sama, akun beda, dan keluar saat offline."""
 from alat import *
 def lewatLayar(g, email, pilih=None, pindah=True):
-    g.evaluate("import('/js/atur.js').then(m => m.bukaAturan('masuk'))"); g.fill('form.akun input[type=email]', email); g.fill('form.akun .sandi input', SANDI); g.locator('form.akun .utama').click()
+    g.evaluate("location.hash = '#/masuk'"); g.fill('form.akun input[type=email]', email); g.fill('form.akun .sandi input', SANDI); g.locator('form.akun .utama').click()
     if pilih: g.get_by_role('button', name=pilih).click()
-    if pindah: tunggu(g, "!document.querySelector('dialog')"); sinkron(g)
+    if pindah: g.wait_for_selector('#hari:visible'); sinkron(g)
 def keluar(g):
     g.evaluate("import('/js/atur.js').then(m => m.bukaAturan())"); g.locator('dialog section').first.get_by_role('button', name='Keluar').click(); g.locator('dialog.tanya .bahaya, dialog.tanya .utama').click()
     g.wait_for_timeout(700); g.wait_for_selector('.butir, .hampa-teks', state='attached'); g.wait_for_timeout(300)
@@ -16,7 +16,7 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     # menulis dulu tanpa akun di laptop, lalu masuk
     l = perangkat(b); tulis(l, 'fL', 'folder', {'nama': 'kuliah '}); tulis(l, 'n2', 'catatan', C('Tanpa akun', folder='fL')); tulis(l, H, 'hari', {'berhasil': 'dari laptop', 'cek': {}})
     lewatLayar(l, A, pindah=False); l.wait_for_selector('dialog.tanya'); cek('ditanya dulu, dengan jumlahnya', 'Ada 2 tulisan' in l.inner_text('dialog.tanya'), l.inner_text('dialog.tanya'))
-    l.get_by_role('button', name='Batal masuk').click(); l.wait_for_selector('form.akun .galat:visible'); cek('batal: tidak masuk, tulisan utuh', teks(l) == ['Tanpa akun'] and l.evaluate("import('/js/simpan.js').then(m => m.meta.akun)") is None, teks(l)); l.keyboard.press('Escape'); l.wait_for_timeout(200)
+    l.get_by_role('button', name='Batal masuk').click(); l.wait_for_selector('form.akun .galat:visible'); cek('batal: tidak masuk, tulisan utuh', teks(l) == ['Tanpa akun'] and l.evaluate("import('/js/simpan.js').then(m => m.meta.akun)") is None, teks(l)); l.locator('.masuk .kembali').click(); l.wait_for_selector('#hari:visible')
     lewatLayar(l, A, 'Punyaku'); sinkron(hp); x = isi(hp)
     cek('dibawa: semua ada di kedua perangkat', teks(hp) == teks(l) == ['Dari HP', 'Tanpa akun'], [teks(hp), teks(l)]); cek('hari yang sama digabung', set(x[H]['berhasil'].split('\n')) == {'dari akun', 'dari laptop'}, x[H])
     cek('folder bernama sama jadi satu', [k for k in x if k[0] == 'f'] == ['fK'] and x['n2']['folder'] == 'fK', [k for k in x if k[0] == 'f'])
