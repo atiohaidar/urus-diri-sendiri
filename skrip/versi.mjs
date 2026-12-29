@@ -7,16 +7,20 @@ const berkas = readdirSync(akar, { recursive: true, withFileTypes: true })
   .map(f => (f.parentPath + '/' + f.name).replaceAll('\\', '/').split('/public/').at(-1).replace(/^\/+/, ''))
   .filter(f => !['sw.js', '_headers'].includes(f))
   .sort();
-const sidik = createHash('sha256');
-for (const f of berkas) sidik.update(f).update(readFileSync(new URL(f, akar), 'latin1').replace(/\r\n/g, '\n'));
+// Sidik tiap berkas, supaya versi baru hanya mengunduh yang isinya berubah. Akhir baris Windows disamakan dulu.
+const isi = f => {
+  const b = readFileSync(new URL(f, akar));
+  return /\.(png|webp|ico)$/.test(f) ? b : Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
+};
+const daftar = Object.fromEntries(
+  berkas.map(f => [f === 'index.html' ? '/' : '/' + f, createHash('sha256').update(isi(f)).digest('hex').slice(0, 16)]),
+);
+const versi = createHash('sha256').update(JSON.stringify(daftar)).digest('hex').slice(0, 10);
 const tujuan = new URL('sw.js', akar);
 const lama = readFileSync(tujuan, 'utf8');
 const baru = lama
-  .replace(/const VERSI = .*;/, `const VERSI = '${sidik.digest('hex').slice(0, 10)}';`)
-  .replace(
-    /const BERKAS = .*;/,
-    `const BERKAS = ${JSON.stringify(berkas.map(f => (f === 'index.html' ? '/' : '/' + f)))};`,
-  );
+  .replace(/const VERSI = .*;/, `const VERSI = '${versi}';`)
+  .replace(/const BERKAS = .*;/, `const BERKAS = ${JSON.stringify(daftar)};`);
 if (process.argv.includes('--cek')) {
   if (baru !== lama) {
     console.error('sw.js belum diperbarui: jalankan npm run versi');

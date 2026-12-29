@@ -270,10 +270,24 @@ export const mungkinTerkirim = (id, isi, kode) =>
     };
   });
 
-/** Server menerima kiriman. Kalau sementara itu isinya berubah lagi, tetap ditandai belum terkirim. */
-export async function sudahKirim(paket, terima) {
+/**
+ * Server menerima kiriman. Kalau sementara itu isinya berubah lagi, tetap ditandai belum terkirim.
+ * `sampai` diisi server kalau tidak ada perubahan lain di antaranya. Mengembalikan true kalau penunjuknya maju,
+ * artinya tidak ada yang perlu ditarik.
+ */
+export async function sudahKirim(paket, terima, akunId, sejak, sampai) {
   const rev = new Map(terima.map(t => [t.id, t.rev]));
-  await transaksi(['rekaman'], 'readwrite', rek =>
+  const maju = await transaksi(['rekaman', 'meta'], 'readwrite', (rek, m, balas) => {
+    // Penunjuk ikut maju di transaksi yang sama, asal belum digeser siapa pun sejak kirimannya berangkat.
+    if (sampai !== undefined)
+      m.get('akun').onsuccess = e => {
+        if (e.target.result?.id !== akunId) return;
+        m.get('sampai').onsuccess = e => {
+          if ((e.target.result || 0) !== sejak) return;
+          m.put(sampai, 'sampai');
+          balas(true);
+        };
+      };
     paket
       .filter(p => rev.has(p.id))
       .forEach(p => {
@@ -299,8 +313,10 @@ export async function sudahKirim(paket, terima) {
             m.kotor = !!r.kotor;
           }
         };
-      }),
-  );
+      });
+  });
+  if (maju) meta.sampai = sampai;
+  return !!maju;
 }
 
 /** Terapkan versi dari server. `sampai` disimpan di transaksi yang sama, jadi tidak ada yang terlewat. */
@@ -489,9 +505,14 @@ export const bacaFoto = id =>
     f.get(id).onsuccess = e =>
       balas(e.target.result && new Blob([e.target.result.data], { type: e.target.result.tipe }));
   });
-export const fotoKotor = () =>
+/** Foto berikutnya yang belum terkirim, selain yang ada di `kecuali`. */
+export const fotoKotor = kecuali =>
   transaksi(['foto'], 'readonly', (f, balas) => {
-    f.index('kotor').get(1).onsuccess = e => balas(e.target.result);
+    f.index('kotor').openCursor(1).onsuccess = e => {
+      const c = e.target.result;
+      if (c && kecuali.has(c.value.id)) c.continue();
+      else balas(c?.value);
+    };
   });
 export const fotoKotorSemua = maks =>
   transaksi(['foto'], 'readonly', (f, balas) => {

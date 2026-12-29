@@ -131,8 +131,11 @@ function pasangPekerja() {
           if (w.state === 'installed') tawarkan(w);
         });
       });
+      let diperiksa = Date.now(); // mendaftar di atas sudah sekalian memeriksa
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) r.update().catch(() => {});
+        if (document.hidden || Math.abs(Date.now() - diperiksa) < 3600_000) return;
+        diperiksa = Date.now();
+        r.update().catch(() => {});
       });
     })
     .catch(() => {});
