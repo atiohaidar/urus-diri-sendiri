@@ -11,6 +11,7 @@ import { bidangSandi } from './atur.js';
 import { boleh } from './ai-data.js';
 import { aiNyala } from './ai-atur.js';
 import { bukaRapikan } from './rapikan.js';
+import { tagDari, pilihTag } from './tag.js';
 import { bukaRiwayat, hariDiary } from './riwayat.js';
 import { $, el, ikon, kabar, menu, dialog, tanya, isian, tgl, geser, fmt } from './ui.js';
 
@@ -46,13 +47,15 @@ function ringkas(isi) {
 const cuplikan = (baris, corat) => baris.map(b => [polosBaris(b).trim(), corat || /^ *(-|\d+\.) /.test(b)]).filter(([s]) => s)
   .map(([s, butir], i, a) => s + (i < a.length - 1 ? butir && a[i + 1][1] ? ', ' : ' ' : '')).join('');
 const kolam = r => iniKolam(r.id) && iniCorat(r.isi);
+/** Judul untuk ditampilkan di luar daftar ini. */
+export const namaCatatan = r => kolam(r) ? 'Kolam ide' : judul(r.isi);
 const judul = isi => ringkas(isi).judul || (ringkas(isi).foto ? 'Foto' : 'Catatan baru');
 
 export const folder = () => [...semua.values()].filter(r => r.jenis === 'folder').sort((a, b) => a.isi.nama.localeCompare(b.isi.nama, 'id', { numeric: true }));
 /** Folder yang sedang dibuka, untuk catatan baru. */
 export const folderKini = () => adaMap(map) ? map : undefined;
 /** Corat-coret dibuka di layarnya sendiri, kecuali yang di Sampah atau terkunci. */
-const alamat = id => (iniCorat(semua.get(id)?.isi) ? '#/corat/' : '#/catatan/') + id;
+export const alamat = id => (iniCorat(semua.get(id)?.isi) ? '#/corat/' : '#/catatan/') + id;
 const adaMap = id => semua.get(id)?.jenis === 'folder';
 const catatan = () => [...semua.values()].filter(r => r.jenis === 'catatan');
 
@@ -61,7 +64,7 @@ function saring() {
   return catatan().filter(r => {
     if (!!r.isi.buang !== (map === SAMPAH)) return false;
     if (adaMap(map) && r.isi.folder !== map) return false;
-    return q.every(x => ringkas(r.isi).cari.includes(x) || kolam(r) && 'kolam ide'.includes(x));
+    return q.every(x => ringkas(r.isi).cari.includes(x) || tagDari(r.isi).some(t => ('#' + t).includes(x)) || kolam(r) && 'kolam ide'.includes(x));
   }).sort((a, b) => (b.isi.sematkan ? 1 : 0) - (a.isi.sematkan ? 1 : 0) || b.isi.diubah - a.isi.diubah);
 }
 
@@ -77,7 +80,7 @@ let hasil = [], tampil = 0, asalCari = false;
 const TAHAP = 60;
 
 function kartu(r, lokasi = true) {
-  const x = ringkas(r.isi), diKolam = kolam(r), info = [iniCorat(r.isi) && !diKolam && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
+  const x = ringkas(r.isi), diKolam = kolam(r), info = [iniCorat(r.isi) && !diKolam && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI', ...tagDari(r.isi).map(t => '#' + t)].filter(Boolean).join(', ');
   const a = el('a', { href: alamat(r.id), class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
     el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), diKolam ? 'Kolam ide' : judul(r.isi)), (x.cuplik || x.kunci || diKolam) && el('span', {}, x.kunci ? 'Terkunci' : diKolam ? cuplikan(gelembung(r.isi).at(-1)?.teks.split('\n') || [], true).slice(0, 140) || 'Foto' : x.cuplik), el('small', {}, info));
   if (x.foto && !diKolam) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
@@ -245,6 +248,7 @@ export function menuCatatan(jangkar, id, awal = []) {
     { teks: r.isi.sematkan ? 'Lepas sematan' : 'Sematkan di atas', saat: () => { const { sematkan, ...isi } = semua.get(id).isi; tulis(id, 'catatan', sematkan ? isi : { ...isi, sematkan: 1 }); } },
     ...(dibuka === id ? [...(naskah ? [{ teks: 'Cari di catatan ini', saat: () => bukaCari() }] : []), ...(r.isi.kunci ? [] : [{ teks: 'Versi sebelumnya', saat: () => bukaVersi(id) }])] : []),
     { teks: 'Pindahkan ke folder', ikon: undefined, saat: () => pilihFolder(jangkar, id) },
+    { teks: 'Tag', saat: () => pilihTag(id, namaCatatan(r)) },
     ...(!r.isi.kunci ? [{ teks: 'Kunci catatan', ikon: 'kunci', saat: () => kunciCatatan(id) }] : dibuka === id && naskah ? [{ teks: 'Kunci sekarang', ikon: 'kunci', saat: kunciLagi }, { teks: 'Lepas kunci', saat: () => lepasKunci(id) }] : []),
     ...menuAi(id),
     ...(!isiBuka() ? [] : [{ teks: 'Salin semua teks', saat: () => navigator.clipboard.writeText(keluarkan(isiBuka())).then(() => kabar('Disalin.'), () => kabar('Tidak bisa menyalin di browser ini.')) }]),
