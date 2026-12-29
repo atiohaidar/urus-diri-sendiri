@@ -81,7 +81,7 @@ export function bukaAturan() {
         el('button', { type: 'button', 'aria-pressed': String((localStorage.tema || 'sistem') === k), onclick: () => { window.pasangTema(k); gambar(); } }, t))),
         el('h3', { id: 'atur-cerita' }, 'Cerita harian di malam hari'), el('div', { class: 'tiga', role: 'group', 'aria-labelledby': 'atur-cerita' }, [['atas', 'Di Hari ini'], ['penuh', 'Layar penuh'], ['sembunyi', 'Sembunyi']].map(([k, t]) =>
           el('button', { type: 'button', 'aria-pressed': String(caraCerita() === k), onclick: () => { localStorage.cerita = k; dispatchEvent(new Event('ubah-tampilan')); gambar(); } }, t))),
-        el('p', { class: 'redup' }, { atas: 'Pertanyaannya ada di atas halaman Hari ini sejak jam 5 sore.', penuh: 'Muncul satu layar penuh, sekali semalam, saat aplikasi dibuka sesudah jam 5 sore.', sembunyi: 'Tidak ditanya. Cerita lama tetap tersimpan.' }[caraCerita()])),
+        el('p', { class: 'redup' }, { atas: 'Pertanyaannya ada di atas halaman Hari ini sejak jam 5 sore.', penuh: 'Muncul satu layar penuh, sekali semalam, saat aplikasi dibuka sesudah jam 5 sore.', sembunyi: 'Tidak ditanya. Cerita lamamu tetap ada di Diary, di halaman Catatan.' }[caraCerita()])),
       el('section', {}, el('h2', {}, 'AI'), el('p', {}, aiNyala() ? `Menyala, memakai ${ringkasAi()}.` : 'Mati. Kalau dinyalakan, kamu bisa bertanya tentang isi catatanmu dan minta tulisan dirapikan. Tidak wajib.'),
         el('button', { type: 'button', class: 'garis', id: 'atur-ai', onclick: () => bukaAturAi(() => { if (d.open) gambar(); }) }, aiNyala() ? 'Atur AI' : 'Siapkan AI')),
       el('section', {}, el('h2', {}, 'Tulisanmu disimpan di mana'), el('ul', { class: 'poin' },

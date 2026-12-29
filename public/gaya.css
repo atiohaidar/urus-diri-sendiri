@@ -205,6 +205,8 @@ select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px s
 .cerita textarea { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; resize: none; overflow: hidden; border: 0; border-radius: 8px; background: var(--bg); color: var(--text); font: 17px/1.7 var(--sans); }
 .cerita :is(input, textarea):focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .cerita .tombol { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; } .cerita .tombol.kiri { justify-content: flex-start; margin: 6px 0 0 -10px; gap: 0; }
+.cerita .tombol > .garis { display: inline-flex; align-items: center; gap: 8px; }
+.di-diary { width: 100%; min-height: 46px; margin-bottom: 10px; text-align: left; }
 .cerita .diary { margin: 6px 0 -4px -10px; } .cerita .foto-hari { margin-top: 10px; }
 .cerita [hidden] { display: none; }
 .milik { margin-top: 14px; } .milik ul { margin: 0; padding: 0; list-style: none; } .milik li { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line-soft); color: var(--text); } .milik span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

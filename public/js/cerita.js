@@ -80,7 +80,7 @@ export function gambarCerita() {
   if (!naskah) return;
   const isi = isiHari(hari), t = tahap(isi), foto = idFoto(isi), ada = !!isi.momen?.trim(), pilih = t === 'overall' || t === 'lain', sendiri = pilihanSendiri();
   const didalam = kotak.contains(document.activeElement);
-  kotak.hidden = hari > tgl() || caraCerita() === 'sembunyi' && !penuh;
+  kotak.hidden = hari > tgl() || caraCerita() === 'sembunyi' && !penuh && !buka && !terjawab(isi);   // yang sudah ditulis selalu bisa dilihat
   kotak.dataset.tahap = t;
   for (const [k, n] of Object.entries(B.layar)) n.hidden = k !== t;
   B.judul.textContent = pilih ? `Overall ${sebut()} gimana?` : t === 'selesai' ? 'Cerita ' + sebut() : t === 'dengar' ? 'Mendengarkan…' : 'Momen apa yang paling layak diingat?';
@@ -95,9 +95,9 @@ export function gambarCerita() {
   }
   B.wadahMilik.hidden = !sendiri.length;
   B.bicara.hidden = !bisaSuara(); B.tulis.className = bisaSuara() ? 'garis' : 'utama';
-  B.isi.textContent = isi.momen?.trim() || ''; B.isi.hidden = !ada;
+  B.isi.textContent = isi.momen?.trim() || ''; B.isi.hidden = !ada || t !== 'selesai';
   B.tambah.textContent = ada ? 'Ubah tulisan' : 'Tambah momen'; B.kurang.hidden = !!isi.overall;
-  B.fotoLagi.hidden = foto.length >= MAKS_FOTO; B.foto.hidden = !foto.length;
+  B.fotoLagi.hidden = foto.length >= MAKS_FOTO; B.foto.hidden = !foto.length || t !== 'selesai' && t !== 'tulis'; B.fotoTulis.hidden = foto.length >= MAKS_FOTO;
   if (B.foto.dataset.isi !== hari + foto) { B.foto.dataset.isi = hari + foto; B.foto.replaceChildren(...foto.map(id => el('button', { type: 'button', 'aria-label': 'Lihat foto', onclick: () => lihatFoto(id) }, gambarFoto(id)))); }
   const l = isianLama(isi); B.lama.replaceChildren(...l); B.lama.hidden = !l.length;
   B.tutup.hidden = !penuh || ['lain', 'tulis', 'dengar'].includes(t); B.tutup.className = t === 'selesai' ? 'utama' : 'polos'; B.tutup.textContent = t === 'selesai' ? 'Selesai' : 'Nanti saja';
@@ -119,6 +119,7 @@ export function siapkanCerita() {
     bicara: tombol('Cerita', 'utama', bicara, 'mik'), tulis: tombol('Tulis', 'garis', tulisMomen, 'tulis'),
     isi: el('p', { class: 'momen' }), foto: el('div', { class: 'foto-hari', id: 'h-foto' }), lama: el('dl'),
     tambah: tombol('Tambah momen', 'polos', tulisMomen), fotoLagi: tombol('Tambah foto', 'polos', ambilFoto), kurang: tombol('Isi overall', 'polos', () => ke('overall')),
+    fotoTulis: tombol('Foto', 'garis', ambilFoto, 'foto'),
     tutup: tombol('', '', () => { naskah.simpan(); location.replace('#/hari'); }),
   });
   B.wadahMilik = el('div', { class: 'milik' }, el('p', { class: 'redup' }, 'Pilihan buatanmu'), B.milik);
@@ -129,11 +130,11 @@ export function siapkanCerita() {
     overall: el('div', {}, B.pilihan),
     lain: el('form', { onsubmit: e => { e.preventDefault(); pilihOverall(B.lain.value); } }, B.lain, el('div', { class: 'tombol' }, tombol('Kembali', 'polos', () => ke('overall')), el('button', { class: 'utama' }, 'Pakai')), B.wadahMilik),
     momen: el('div', { class: 'cara' }, B.bicara, B.tulis, tombol('Foto', 'garis', ambilFoto, 'foto'), tombol('Lewati', 'polos', () => ubah(hari, isi => { isi.lewat = 1; }))),
-    tulis: el('div', {}, B.momen, el('div', { class: 'tombol' }, tombol('Selesai', 'utama', selesaiTulis))),
+    tulis: el('div', {}, B.momen, el('div', { class: 'tombol' }, B.fotoTulis, tombol('Selesai', 'utama', selesaiTulis))),
     dengar: el('div', {}, el('p', { class: 'redup' }, 'Bicara saja seperti biasa. Hasilnya langsung tersimpan.'), el('div', { class: 'tombol' }, tombol('Batal', 'polos', () => { ucapan++; ke(null); }))),
-    selesai: el('div', {}, B.isi, B.foto, B.lama, el('div', { class: 'tombol kiri' }, B.tambah, B.fotoLagi, B.kurang)),
+    selesai: el('div', {}, B.lama, el('div', { class: 'tombol kiri' }, B.tambah, B.fotoLagi, B.kurang)),
   };
-  kotak = el('section', { class: 'cerita', id: 'h-cerita' }, el('div', { class: 'judul-baris' }, B.judul, B.cap), ...Object.values(B.layar), B.tutup, tombol('Buka Diary', 'polos diary', () => { naskah.simpan(); bukaRiwayat(); }), pilih);
+  kotak = el('section', { class: 'cerita', id: 'h-cerita' }, el('div', { class: 'judul-baris' }, B.judul, B.cap), ...Object.values(B.layar).slice(0, -1), B.isi, B.foto, B.layar.selesai, B.tutup, tombol('Buka Diary', 'polos diary', () => { naskah.simpan(); bukaRiwayat(); }), pilih);
 }
 
 export function bukaCerita(h, layarPenuh) {

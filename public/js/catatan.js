@@ -10,6 +10,7 @@ import { bidangSandi } from './atur.js';
 import { boleh } from './ai-data.js';
 import { aiNyala } from './ai-atur.js';
 import { bukaRapikan } from './rapikan.js';
+import { bukaRiwayat, hariDiary } from './riwayat.js';
 import { $, el, ikon, kabar, menu, dialog, tanya, isian, tgl, geser, fmt } from './ui.js';
 
 export const SEMUA = 'semua', SAMPAH = 'sampah';
@@ -94,6 +95,8 @@ export function gambarDaftar() {
   hasil = saring(); tampil = 0;
   $('#butir').replaceChildren();
   do tambah(); while (tampil < Math.min(dulu, hasil.length));
+  const cerita = kata.trim() ? hariDiary(kata).length : 0;
+  if (cerita) $('#butir').prepend(el('button', { type: 'button', class: 'garis di-diary', onclick: () => bukaRiwayat(kata.trim()) }, `${cerita} cerita di Diary memuat “${kata.trim()}”`));
   if (!hasil.length) $('#butir').append(el('p', { class: 'hampa-teks' }, kata ? `Tidak ada catatan yang memuat “${kata.trim()}”.${catatan().some(r => r.isi.kunci) ? ' Isi catatan terkunci tidak ikut dicari.' : ''}` : map === SAMPAH ? 'Sampah kosong.' : 'Belum ada catatan di sini. Ketuk “Tulis” untuk mulai.'));
   g.scrollTop = atas;
   if (fokus) $(`.butir[data-id="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
@@ -112,9 +115,9 @@ function hitung() {
   return n;
 }
 function gambarRel() {
-  const n = hitung(), geserKe = $('#rel').scrollLeft;
+  const n = hitung(), cerita = hariDiary().length, geserKe = $('#rel').scrollLeft;
   const butir = (id, nama) => el('button', { type: 'button', class: 'rel-butir', 'data-map': id, 'aria-pressed': String(map === id), onclick: () => pilihMap(id) }, nama, el('small', {}, String(n.get(id) || 0)));
-  $('#rel').replaceChildren(butir(SEMUA, 'Semua'), ...folder().map(f => butir(f.id, f.isi.nama)),
+  $('#rel').replaceChildren(butir(SEMUA, 'Semua'), cerita > 0 && el('button', { type: 'button', class: 'rel-butir', onclick: () => bukaRiwayat() }, 'Diary', el('small', {}, String(cerita))) || '', ...folder().map(f => butir(f.id, f.isi.nama)),
     el('button', { type: 'button', class: 'rel-butir baru', onclick: () => folderBaru().then(id => id && pilihMap(id)) }, ikon('tambah'), 'Folder baru'),
     (n.get(SAMPAH) > 0 || map === SAMPAH) && butir(SAMPAH, 'Sampah') || '');
   $('#rel').scrollLeft = geserKe;

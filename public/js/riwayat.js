@@ -23,10 +23,20 @@ function rencana(h, isi) {
   return [...semua.values()].filter(r => r.jenis === 'tugas' && r.isi.tanggal === b).sort((x, y) => x.isi.dibuat - y.isi.dibuat).map(r => r.isi.teks);
 }
 
-export function bukaRiwayat() {
-  const data = [...semua.values()].filter(r => r.jenis === 'hari' && (r.isi.overall || r.isi.momen?.trim() || adaLama(r.isi) || idFoto(r.isi).length)).sort((a, b) => a.id < b.id ? 1 : -1);
+/** Hari-hari yang ada ceritanya, terbaru di atas. `kata` menyaring isinya. */
+export function hariDiary(kata = '') {
+  const cari = kata.toLowerCase().split(/\s+/).filter(Boolean);
+  return [...semua.values()].filter(({ jenis, isi }) => {
+    if (jenis !== 'hari' || !(isi.overall || isi.momen?.trim() || adaLama(isi) || idFoto(isi).length)) return false;
+    const teks = cari.length && [isi.overall, isi.momen, isi.berhasil, isi.hambatan, isi.besok, isi.kerja].join('\n').toLowerCase();
+    return cari.every(k => teks.includes(k));
+  }).sort((a, b) => a.id < b.id ? 1 : -1);
+}
+
+export function bukaRiwayat(kata = '') {
+  const data = hariDiary(kata);
   const daftar = el('div', { class: 'riwayat' }), lagi = el('button', { type: 'button', class: 'garis', onclick: () => tambah() }, 'Lihat yang lebih lama');
-  const d = dialog('lembaran', el('div', { class: 'aturan' }, el('header', {}, el('h1', {}, 'Diary'), el('button', { type: 'button', class: 'polos', onclick: () => d.close() }, 'Selesai')), daftar, lagi));
+  const d = dialog('lembaran', el('div', { class: 'aturan' }, el('header', {}, el('h1', {}, kata ? `Diary: “${kata}”` : 'Diary'), el('button', { type: 'button', class: 'polos', onclick: () => d.close() }, 'Selesai')), daftar, lagi));
   let n = 0;
   function tambah() {
     daftar.append(...data.slice(n, n += 30).map(({ id, isi }) => {
