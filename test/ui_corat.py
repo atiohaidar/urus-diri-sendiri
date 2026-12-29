@@ -7,7 +7,7 @@ gel = lambda g: g.evaluate("[...document.querySelectorAll('.ct-gel')].map(x=>x.q
 def kirim(g, *s):
     for x in s: g.fill('#ct-teks', x); g.click('#ct-kirim')
     g.wait_for_timeout(120)
-def mulai(g): g.evaluate("location.hash='#/hari'"); g.wait_for_selector('#baru-cepat'); g.click('#baru-cepat'); g.click('#ajak-corat button'); g.wait_for_selector('#corat:visible'); return g.evaluate("location.hash.split('/')[2]")
+def mulai(g): g.evaluate("location.hash='#/hari'"); g.wait_for_selector('#baru-cepat'); g.click('#ke-kolam'); g.wait_for_selector('#corat[data-kolam]'); g.click('#ct-topik'); g.wait_for_selector('#corat:not([data-kolam])'); return g.evaluate("location.hash.split('/')[2]")
 def bukaC(g, id): g.evaluate("h=>{location.hash=h}", '#/corat/' + id); g.wait_for_selector('#corat:visible'); g.wait_for_timeout(120)
 def hari(g, n=0): g.evaluate("location.hash='#/hari'"); g.wait_for_selector('#baru-cepat'); g.wait_for_timeout(120)
 def ketuk(g, i, nama): g.locator('.ct-gel').nth(i).click(); g.locator('dialog').get_by_role('button', name=nama, exact=True).click(); g.wait_for_timeout(200)
@@ -22,7 +22,7 @@ with browser(JENIS) as b:
     if BAGIAN != 'sinkron':
         a = perangkat(b, hp=True)
         # masuk, kirim, fokus
-        a.click('#baru-hp'); cek('ajakan ada di catatan kosong', a.locator('#ajak-corat').is_visible()); a.keyboard.type('x'); cek('hilang begitu menulis', a.locator('#ajak-corat').is_hidden()); a.keyboard.press('Backspace')
+        a.click('#baru-hp'); cek('catatan baru bersih tanpa ajakan', not a.locator('#kertas button:visible').count())
         n = len(isi(a)); id = mulai(a); cek('dua ketukan dari Hari ini, langsung siap ketik', a.evaluate("document.activeElement.id") == 'ct-teks'); cek('belum ada catatan sebelum ada ide', id not in isi(a)); cek('kosong: tanpa tombol bulat di browser', a.locator('#ct-kirim').is_hidden())
         a.keyboard.type('beli gerobak'); a.click('#ct-kirim'); cek('fokus tidak lepas sesudah kirim', a.evaluate("document.activeElement.id") == 'ct-teks'); a.keyboard.type('- *bukan* daftar'); a.click('#ct-kirim'); a.fill('#ct-teks', '1. dua baris\n\n  menjorok  '); a.click('#ct-kirim'); a.wait_for_timeout(150)
         cek('tampil persis seperti diketik', gel(a) == ['beli gerobak', '- *bukan* daftar', '1. dua baris\n\n  menjorok'], gel(a)); cek('kolom kosong lagi', a.input_value('#ct-teks') == ''); a.fill('#ct-teks', '  \n '); cek('spasi saja tidak bisa dikirim', a.locator('#ct-kirim').is_hidden()); a.fill('#ct-teks', '')
@@ -34,7 +34,7 @@ with browser(JENIS) as b:
         ketuk(a, 3, 'Jadikan catatan'); a.wait_for_selector('#naskah:visible'); baru = a.evaluate("location.hash.split('/')[2]"); cek('ide jadi baris pertama, foto ikut', layar(a)[0] == 'p:warnanya begini' and layar(a)[1].startswith('f:'), layar(a)); a.go_back(); a.wait_for_selector('#corat:visible'); cek('gelembung tetap di tempat', len(gel(a)) == 5 and a.locator('.ct-ke').count() == 1)
         a.click('.ct-ke'); a.wait_for_selector('#naskah:visible'); cek('tandanya membuka catatan itu', a.url.endswith(baru)); a.go_back(); a.wait_for_selector('#corat:visible'); a.locator('.ct-gel').nth(3).click(); cek('tidak dijadikan dua kali', a.get_by_role('button', name='Buka catatannya').is_visible() and a.get_by_role('button', name='Jadikan catatan').count() == 0); a.keyboard.press('Escape')
         tulis(a, baru, 'catatan', {**isi(a)[baru], 'buang': 5}); a.wait_for_timeout(150); cek('catatannya dibuang: tandanya hilang', a.locator('.ct-ke').count() == 0)
-        a.evaluate("i=>{location.hash='#/catatan/'+i}", baru); a.wait_for_selector('#naskah:visible'); cek('tombol kembali menuju corat-coretnya', a.inner_text('#kembali').strip() == 'Corat-coret'); a.click('#kembali'); a.wait_for_selector('#corat:visible'); cek('lalu ke halaman semula', a.url.endswith(id) and a.inner_text('#ct-kembali').strip() == 'Hari ini')
+        a.evaluate("i=>{location.hash='#/catatan/'+i}", baru); a.wait_for_selector('#naskah:visible'); cek('tombol kembali menuju corat-coretnya', a.inner_text('#kembali').strip() == 'Corat-coret'); a.click('#kembali'); a.wait_for_selector('#corat:visible'); cek('lalu ke halaman semula', a.url.endswith(id) and a.inner_text('#ct-kembali').strip() == 'Kolam ide')
         # betulkan
         semula = waktu(a, id); a.fill('#ct-teks', 'tertunda'); ketuk(a, 0, 'Ubah'); cek('tulisannya kembali ke kolom', a.input_value('#ct-teks') == 'beli gerobak' and a.locator('#ct-ubah').is_visible()); a.fill('#ct-teks', 'beli *gerobak* bekas'); a.click('#ct-kirim'); a.wait_for_timeout(150); cek('dibetulkan di tempat, waktunya tetap', gel(a)[0] == 'beli *gerobak* bekas' and [w for _, w in waktu(a, id)] == [w for _, w in semula], waktu(a, id)); cek('ketikan yang tertunda kembali', a.input_value('#ct-teks') == 'tertunda'); a.fill('#ct-teks', '')
         ketuk(a, 3, 'Ubah'); a.fill('#ct-teks', 'x'); a.locator('#ct-ubah button').click(); a.wait_for_timeout(100); cek('batal mengubah', gel(a)[3] == 'warnanya begini'); ketuk(a, 3, 'Ubah'); a.fill('#ct-teks', 'warnanya merah'); a.click('#ct-kirim'); a.wait_for_timeout(150); cek('keterangan foto diubah, fotonya tetap', gel(a)[3] == 'warnanya merah' and a.locator('.ct-gel').nth(3).locator('img').count() == 1); ketuk(a, 0, 'Ubah'); a.fill('#ct-teks', 'beli gerobak'); a.click('#ct-kirim'); a.wait_for_timeout(150)

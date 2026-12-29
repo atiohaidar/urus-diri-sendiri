@@ -217,7 +217,7 @@ const mik = () => { const t = document.createElement('template'); t.innerHTML = 
 window.urusAndroid = { aturan, ingatRutin, simpanBerkas };
 
 export async function pasang() {
-  $('#baru-hp').after(el('button', { type: 'button', id: 'bicara-hp', onclick: () => minta('bicara') }, mik(), 'Bicara'));
+  $('#baru-cepat').after(el('button', { type: 'button', id: 'bicara-hp', 'aria-label': 'Bicara', title: 'Bicara', onclick: () => minta('bicara') }, mik()));
   pasangSidik();
   document.documentElement.dataset.android = '';
   const m = new MutationObserver(warna);

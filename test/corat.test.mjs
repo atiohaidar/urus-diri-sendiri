@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gabungIsi, kanon } from '../public/js/gabung.js';
-import { gelembung, sisip, cabut, ganti, tandai, selaras, iniCorat } from '../public/js/gelembung.js';
+import { gelembung, sisip, cabut, ganti, tandai, selaras, iniCorat, iniKolam, kolamKini } from '../public/js/gelembung.js';
 
 const buat = (...g) => g.reduce((isi, [w, teks, id = 'k' + w]) => sisip(isi, { id, w, teks }), { dibuat: 1, diubah: 1 });
 const lihat = isi => gelembung(isi).map(g => [g.w, g.teks]);
@@ -69,4 +69,13 @@ test('membetulkan satu gelembung: tempat, waktu, dan yang lain tetap', () => {
   const d = buat([10, 'satu'], [20, 'dua\nbaris'], [30, 'tiga']), a = ganti(d, 'k20', 'dua betul');
   assert.equal(a.teks, 'satu\ndua betul\ntiga'); assert.deepEqual(lihat(a), [[10, 'satu'], [20, 'dua betul'], [30, 'tiga']]);
   assert.deepEqual(lihat(gabung(d, a, tambah(ganti(d, 'k30', 'tiga juga'), 40, 'empat'))), [[10, 'satu'], [20, 'dua betul'], [30, 'tiga juga'], [40, 'empat']]);
+});
+
+test('kolam ide: ID tetap, yang dikunci, dibuang, atau penuh dilewati', () => {
+  const isi = buat([1, 'a']), peta = o => new Map(Object.entries(o).map(([id, isi]) => [id, { id, isi }]));
+  assert.equal(kolamKini(peta({})), 'c-kolam');
+  assert.equal(kolamKini(peta({ 'c-kolam': isi })), 'c-kolam');
+  for (const x of [{ ...isi, buang: 1 }, { teks: 'Terkunci', kunci: {} }, buat([1, 'x'.repeat(300_000)])]) assert.equal(kolamKini(peta({ 'c-kolam': x })), 'c-kolam-2');
+  assert.equal(kolamKini(peta({ 'c-kolam': { ...isi, buang: 1 }, 'c-kolam-2': { ...isi, buang: 1 } })), 'c-kolam-3');
+  assert.ok(iniKolam('c-kolam') && iniKolam('c-kolam-2') && !iniKolam('c-kolamku') && !iniKolam(undefined));
 });

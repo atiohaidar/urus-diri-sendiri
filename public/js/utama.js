@@ -6,6 +6,7 @@ import { perluPenuh } from './cerita.js';
 import { bukaAturan, TEKS_STATUS } from './atur.js';
 import { bukaMasuk, tutupMasuk } from './masuk.js';
 import { muatAi } from './ai-atur.js';
+import { iniKolam } from './gelembung.js';
 import { siapkanCorat, bukaCorat, tutupCorat, ambilTitipan } from './corat.js';
 import { siapkanTanya, bukaTanya, tutupTanya } from './tanya.js';
 import { $, el, kabar } from './ui.js';
@@ -13,7 +14,7 @@ import { $, el, kabar } from './ui.js';
 const lebar = matchMedia('(min-width: 860px)');
 
 let asal = '#/hari';                       // halaman sebelum membuka catatan, tujuan tombol kembali
-let lalu = '', dariCorat = null;           // catatan yang dibuka dari corat-coret kembali ke corat-coretnya
+let lalu = '', dariCorat = null, dariKolam = null;           // catatan yang dibuka dari corat-coret kembali ke corat-coretnya
 function rute() {
   const [, bagian, id] = location.hash.split('/');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -35,8 +36,11 @@ function rute() {
   } else { tutupHari(); catatan.bukaCatatan(id || null); }
   if (layar !== 'catatan' && layar !== 'corat') asal = layar === 'hari' ? bagian === 'cerita' ? '#/hari' : location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : '#/catatan';
   if (layar !== 'catatan') dariCorat = null; else if (lalu.startsWith('#/corat/')) dariCorat = lalu.endsWith('/' + id) ? null : lalu;
+  // Topik yang dimulai dari Kolam ide kembali ke sana, juga sesudah mampir ke salah satu catatannya.
+  if (layar === 'corat' && !iniKolam(id)) { if (iniKolam(lalu.split('/')[2])) dariKolam = lalu; else if (!lalu.startsWith('#/catatan/')) dariKolam = null; } else if (layar !== 'catatan') dariKolam = null;
   lalu = location.hash;
-  for (const k of ['#kembali', '#ct-kembali']) { $(k).href = dariCorat || asal; $(k + ' span').textContent = dariCorat ? 'Corat-coret' : asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini'; }
+  const namaAsal = asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini', balik = (k, ke, nama) => { $(k).href = ke || asal; $(k + ' span').textContent = ke ? nama : namaAsal; };
+  balik('#kembali', dariCorat, iniKolam(dariCorat?.split('/')[2]) ? 'Kolam ide' : 'Corat-coret'); balik('#ct-kembali', dariKolam, 'Kolam ide');
   document.querySelectorAll('[data-ke]').forEach(a => a.dataset.ke === (layar === 'hari' || layar === 'tanya' ? layar : 'catatan') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   catatan.gambarDaftar();
 }

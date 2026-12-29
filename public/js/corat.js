@@ -3,7 +3,7 @@ import { semua, tulis, hapus, idBaru, saatUbah, bacaMeta, tulisMeta } from './si
 import { alamatFoto } from './sinkron.js';
 import { simpanGambar, menuCatatan, folderKini, dariCari } from './catatan.js';
 import { kanon } from './gabung.js';
-import { gelembung, sisip, cabut, ganti, tandai, iniCorat } from './gelembung.js';
+import { gelembung, sisip, cabut, ganti, tandai, iniCorat, iniKolam, kolamKini } from './gelembung.js';
 import { bacaBaris, bacaGaya, tulisBaris, tulisGaya, polosBaris, keluarkan } from './teks.js';
 import { bisaSuara, dengarkan } from './suara.js';
 import { boleh } from './ai-data.js';
@@ -65,7 +65,7 @@ function gambar() {
   const tetap = new Set(urut);
   for (const n of [...B.daftar.children]) if (!tetap.has(n)) n.remove();
   urut.forEach((li, i) => { if (B.daftar.children[i] !== li) B.daftar.insertBefore(li, B.daftar.children[i] || null); });
-  const kosong = !daftar.length, lalu = kosong && [...semua.values()].filter(r => r.jenis === 'catatan' && r.id !== id && iniCorat(r.isi)).sort((a, b) => b.isi.diubah - a.isi.diubah)[0];
+  const kosong = !daftar.length, lalu = kosong && [...semua.values()].filter(r => r.jenis === 'catatan' && r.id !== id && iniCorat(r.isi) && !iniKolam(r.id)).sort((a, b) => b.isi.diubah - a.isi.diubah)[0];
   B.awal.hidden = !kosong; B.lanjut.hidden = !lalu;
   if (lalu) { B.lanjut.href = '#/corat/' + lalu.id; B.lanjut.lastChild.textContent = keluarkan(lalu.isi.teks).split('\n').find(b => b.trim() && b !== '[foto]') || 'Foto'; }
   B.lain.hidden = kosong; B.tanya.hidden = kosong || !aiNyala() || !boleh(semua.get(id), semua);
@@ -96,7 +96,7 @@ const jadiTeks = (tulisan, foto = []) => [...foto.map(f => `![](foto:${f})`), ..
 async function taruh(ke, g) {
   const r = semua.get(ke), kini = Date.now();
   if (r && !iniCorat(r.isi)) ke = idBaru('c');
-  const isi = semua.get(ke)?.isi, awal = isi || { teks: '', dibuat: kini, ...(folderKini() && { folder: folderKini() }) };
+  const isi = semua.get(ke)?.isi, awal = isi || { teks: '', dibuat: kini, ...(!iniKolam(ke) && folderKini() && { folder: folderKini() }) };
   try { await tulis(ke, 'catatan', { ...sisip(awal, { id: idBaru(''), w: kini, ...g }), diubah: kini }); } catch (e) {
     console.error(e); kabar('Belum tersimpan. Penyimpanan perangkat mungkin penuh. Salin dulu tulisanmu.'); throw e;
   }
@@ -227,6 +227,9 @@ export function bukaCorat(baru) {
   const r = semua.get(baru);
   if (r && !iniCorat(r.isi)) return location.replace('#/catatan/' + baru);
   id = baru; bawah = !posisi.has(id); $('#corat').hidden = false;
+  const kolam = iniKolam(id);
+  $('#corat').toggleAttribute('data-kolam', kolam); B.nama.hidden = B.topik.hidden = !kolam;
+  B.judul.textContent = kolam ? 'Lempar dulu, rapikan nanti' : 'Keluarkan dulu, rapikan nanti'; B.pesan.textContent = kolam ? 'Ide apa saja, satu per satu. Berantakan tidak apa-apa.' : 'Satu ide, satu kiriman. Berantakan tidak apa-apa.';
   gambar(); tinggi(); gambarLampir();
   if (!bawah) B.gulir.scrollTop = posisi.get(id);
   const cari = dariCari().split(/\s+/).filter(Boolean), kena = cari.length && gelembung(isiKini()).find(g => cari.every(k => keluarkan(g.teks).toLowerCase().includes(k)));
@@ -241,10 +244,9 @@ export function tutupCorat() {
   if (bawah) posisi.delete(id); else posisi.set(id, B.gulir.scrollTop);
   id = null; $('#corat').hidden = true; butir.clear(); B.daftar.replaceChildren();              // isinya jangan tertinggal di halaman
 }
-/** Dari catatan kosong: harus langsung di dalam ketukan, supaya papan ketik iPhone tetap muncul. */
-export function coratBaru() {
-  history.replaceState(null, '', '#/corat/' + idBaru('c')); dispatchEvent(new HashChangeEvent('hashchange')); B.teks.focus();
-}
+/** Harus langsung di dalam ketukan, supaya papan ketik iPhone muncul. */
+function masukKe(ke) { history.pushState(null, '', '#/corat/' + ke); dispatchEvent(new HashChangeEvent('hashchange')); B.teks.focus(); }
+export const bukaKolam = () => masukKe(kolamKini(semua));
 
 // Ketikan yang belum dikirim dititipkan di perangkat, karena HP bisa mematikan aplikasinya kapan saja.
 const tabIni = idBaru('t');
@@ -292,10 +294,13 @@ export function siapkanCorat() {
     kirim: el('button', { type: 'submit', class: 'ct-kirim', id: 'ct-kirim' }),
     galeri: masukan('ct-galeri', { multiple: true }), kamera: masukan('ct-kamera', { capture: 'environment' }),
   });
-  B.awal = el('div', { class: 'ct-awal' }, el('h2', {}, 'Keluarkan dulu, rapikan nanti'), el('p', {}, 'Satu ide, satu kiriman. Berantakan tidak apa-apa.'), B.lanjut);
+  B.nama = el('h1', { class: 'ct-nama', id: 'ct-nama' }, 'Kolam ide');
+  B.topik = el('button', { type: 'button', class: 'chip', id: 'ct-topik', title: 'Corat-coret khusus untuk satu topik', onclick: () => masukKe(idBaru('c')) }, 'Topik baru');
+  B.judul = el('h2'); B.pesan = el('p');
+  B.awal = el('div', { class: 'ct-awal' }, B.judul, B.pesan, B.lanjut);
   B.gulir = el('div', { class: 'ct-gulir', id: 'ct-gulir' }, el('div', { class: 'ob-lebar' }, B.awal, B.daftar));
   $('#corat').replaceChildren(
-    el('header', { class: 'ct-kepala' }, el('a', { class: 'kembali', id: 'ct-kembali', href: '#/catatan' }, ikon('kembali'), el('span')), el('span', { class: 'sela' }), B.tanya, B.lain),
+    el('header', { class: 'ct-kepala' }, el('a', { class: 'kembali', id: 'ct-kembali', href: '#/catatan' }, ikon('kembali'), el('span')), B.nama, el('span', { class: 'sela' }), B.topik, B.tanya, B.lain),
     B.gulir, el('div', { class: 'ct-apung' }, B.turun),
     el('form', { class: 'ct-form', onsubmit: e => { e.preventDefault(); if (B.teks.value.trim() || lampir.length || ubah) kirim(); else if (bisaSuara()) bicara(); } },
       el('div', { class: 'ob-lebar' }, B.ubah, B.lampir, el('div', { class: 'ct-baris' }, el('div', { class: 'ct-kolom' }, B.teks, B.foto), B.kirim)), B.galeri, B.kamera));

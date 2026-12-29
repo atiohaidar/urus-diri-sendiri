@@ -156,6 +156,7 @@ select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px s
 /* ---------- corat-coret ---------- */
 .corat { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
 .ct-kepala { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 752px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 4px; } .ct-kepala .chip { min-height: 44px; background: var(--bg-2); color: var(--text); } .ct-kepala .ikon-btn { width: 44px; height: 44px; }
+.ct-nama { font: 800 18px/1.3 var(--display); color: var(--text); white-space: nowrap; } [data-kolam] #ct-kembali span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ct-gulir { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px 14px; }
 .ct-awal { padding: 9vh 8px 24px; text-align: center; } .ct-awal h2 { font: 800 20px/1.4 var(--display); color: var(--text); } .ct-awal p { margin-top: 4px; color: var(--muted); }
 .ct-lanjut { display: grid; max-width: 300px; margin: 28px auto 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; text-decoration: none; } .ct-lanjut span { font-size: 13px; color: var(--muted); } .ct-lanjut b { font: 700 15px/1.5 var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -176,15 +177,18 @@ select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px s
 .ct-ubah { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 16px; color: var(--muted); font-size: 14px; } .ct-ubah .polos { min-height: 44px; padding: 0 12px; }
 .ct-lampir { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 8px; } .ct-lampir button { position: relative; flex: none; } .ct-lampir img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--bg-2); } .ct-lampir span { position: absolute; right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--inverse); color: var(--on-inverse); font: 700 16px/24px var(--sans); text-align: center; }
 .ke-corat { display: block; width: 100%; max-width: 720px; margin: -8px auto 0; padding: 0; text-align: left; }
-.ajak-corat { display: none; max-width: 720px; margin: 18px auto 0; cursor: default; } .editor[data-kosong] + .ajak-corat:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .ajak-corat p { color: var(--muted); } .ajak-corat .garis { min-height: 44px; }
 
 /* ---------- hari ini ---------- */
 .tulis-cepat { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 16px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font: 400 16px var(--sans); text-align: left; cursor: text; }
+.tulis-baris { position: relative; } #bicara-hp { position: absolute; right: 4px; top: 50%; width: 48px; height: 48px; margin-top: -24px; display: grid; place-items: center; border-radius: var(--radius); color: var(--text); } #bicara-hp:active { background: var(--bg-2); } #baru-cepat[hidden] + #bicara-hp { display: none; }
+/* Mengambang di jangkauan jempol. Disembunyikan selagi mengetik, supaya tidak menutupi kolomnya. */
+.ke-kolam { position: fixed; z-index: 5; right: 16px; bottom: calc(78px + var(--bawah)); display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 26px; background: var(--ok-bg); color: var(--ok-ink); font-size: 15px; box-shadow: 0 0 0 1px var(--border), 0 4px 14px rgba(28, 29, 27, .14); }
+.hari:has(:is(input:not([type=checkbox]), textarea):focus) .ke-kolam { display: none; }
 .terakhir { margin-top: 16px; } .terakhir h2 { padding-left: 4px; } .terakhir a.polos { display: flex; align-items: center; font: 700 14px var(--display); text-decoration: none; }
 #h-terakhir { margin-top: 12px; }
 .aman { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: var(--radius); background: var(--hedge-bg); color: var(--hedge-ink); font-size: 14px; } .aman p { flex: 1; } .aman .tombol { flex: none; } .aman a.polos { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; color: inherit; text-decoration: none; }
 .hari { overflow-y: auto; min-height: 0; background: var(--bg); overscroll-behavior: contain; }
-.hari-isi { max-width: 640px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 48px; }
+.hari-isi { max-width: 640px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 96px; }
 .hari-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-bottom: 14px; }
 .hari-judul { position: relative; text-align: left; margin-right: auto; padding-left: 4px; min-width: 0; }
 .hari-judul h1 { font: 800 28px/1.2 var(--display); letter-spacing: -.01em; color: var(--text); }
@@ -335,7 +339,7 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .ikon-btn { width: 44px; height: 44px; }
   dialog.menu, dialog.lembaran { width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; padding-bottom: calc(10px + var(--bawah)); }
   .menu button { min-height: 50px; font-size: 16px; }
-  [data-layar=catatan] .kabar { bottom: calc(76px + var(--bawah)); } [data-layar=tanya] .kabar { bottom: calc(148px + var(--bawah)); } [data-layar=corat] .kabar { bottom: calc(76px + var(--bawah)); }
+  [data-layar=hari] .kabar { bottom: calc(142px + var(--bawah)); } [data-layar=catatan] .kabar { bottom: calc(76px + var(--bawah)); } [data-layar=tanya] .kabar { bottom: calc(148px + var(--bawah)); } [data-layar=corat] .kabar { bottom: calc(76px + var(--bawah)); }
 }
 
 /* ---------- layar lebar ---------- */
@@ -365,6 +369,7 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
   .ct-form { padding-bottom: 20px; }
   .ob-form { padding-bottom: 20px; } .ob-gulir { padding-top: 12px; }
+  .ke-kolam { right: 32px; bottom: 28px; } .hari-isi { padding-bottom: 104px; }
   .kabar { bottom: 24px; } [data-layar=catatan] .kabar { bottom: 68px; } :is([data-layar=tanya], [data-layar=corat]) .kabar { bottom: 92px; }
   .status .ikon { width: 18px; height: 18px; }
 }

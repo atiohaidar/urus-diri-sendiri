@@ -23,7 +23,7 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 
 ### Corat-coret
 
-Satu ide satu kiriman, seperti mengobrol dengan diri sendiri. Masuknya dari catatan yang masih kosong ("Corat-coret dulu"), jadi tidak ada tombol tulis tambahan. Hasilnya catatan biasa dengan satu data tambahan:
+Satu ide satu kiriman, seperti mengobrol dengan diri sendiri. Pintunya **Kolam ide** di Hari ini: satu corat-coret umum dengan ID tetap (`c-kolam`), jadi semua perangkat mengisi kolam yang sama, juga kalau dimulai saat offline. Kalau dikunci, dibuang, atau penuh, kolam berikutnya dimulai (`c-kolam-2`, lihat `kolamKini`). Corat-coret untuk satu topik dimulai dari "Topik baru" di dalamnya. Hasilnya catatan biasa dengan satu data tambahan:
 
 - **`teks` tetap satu-satunya isi.** Tiap gelembung adalah satu baris atau lebih di `teks`, jadi pencarian, ekspor, kunci, AI, editor, dan versi lama aplikasi membacanya tanpa perlu tahu apa-apa.
 - **`corat` hanya mencatat pemiliknya**, dengan kunci per gelembung: waktunya (`w`), sidik pendek tiap barisnya (`s`), dan catatan yang dibuat darinya (`ke`). Tidak ada salinan tulisan di sana.
@@ -84,6 +84,7 @@ python test/ui_editor.py            # atau: ui_editor.py webkit / firefox
 python test/ui_sinkron.py
 python test/ui_lain.py
 python test/ui_cerita.py
+python test/ui_kolam.py             # Kolam ide
 python test/ui_corat.py             # juga: webkit / firefox, lalu layar / sinkron untuk salah satu bagiannya
 python test/ui_aman.py              # kode pemulihan, ganti sandi, versi sebelumnya
 python test/ui_akun.py              # masuk, keluar, akun sama, akun beda

@@ -76,6 +76,16 @@ export function gelembung(isi) {
   return !isi?.corat ? [] : baca(isi).map(({ baris: b, ...g }) => ({ ...g, teks: b.map(j => baris[j]).join('\n') })).sort((a, b) => a.w - b.w);
 }
 export const iniCorat = isi => !!isi?.corat && !isi.kunci && !isi.buang;
+/** Kolam ide: corat-coret umum dengan ID tetap, jadi semua perangkat mengisi kolam yang sama. */
+export const iniKolam = id => /^c-kolam(-\d+)?$/.test(id || '');
+const LAPANG = 300_000;                                     // satu catatan paling banyak 600 ribu huruf
+/** Kolam yang dipakai sekarang. Yang dikunci, dibuang, atau sudah penuh dilewati, dan kolam berikutnya dimulai. */
+export function kolamKini(semua) {
+  for (let n = 1; ; n++) {
+    const id = n > 1 ? 'c-kolam-' + n : 'c-kolam', isi = semua.get(id)?.isi;
+    if (!isi || iniCorat(isi) && (isi.teks || '').length + Object.keys(isi.corat).length * 40 < LAPANG) return id;
+  }
+}
 
 /** Dipakai editor: isi baru untuk `teks`, dengan `corat` yang ikut menyesuaikan. */
 export function selaras(dulu, teks, kini = Date.now()) {

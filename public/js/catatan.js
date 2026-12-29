@@ -6,8 +6,7 @@ import { Naskah, NaskahKunci } from './naskah.js';
 import * as gembok from './kunci.js';
 import { siapkanCari, bukaCari, tutupCari, segarkanCari } from './cari.js';
 import { polosBaris, keluarkan } from './teks.js';
-import { iniCorat, selaras } from './gelembung.js';
-import { coratBaru } from './corat.js';
+import { iniCorat, iniKolam, gelembung, selaras } from './gelembung.js';
 import { bidangSandi } from './atur.js';
 import { boleh } from './ai-data.js';
 import { aiNyala } from './ai-atur.js';
@@ -46,6 +45,7 @@ function ringkas(isi) {
 /** Butir daftar dipisah koma, supaya daftar belanja terbaca dari luar. */
 const cuplikan = (baris, corat) => baris.map(b => [polosBaris(b).trim(), corat || /^ *(-|\d+\.) /.test(b)]).filter(([s]) => s)
   .map(([s, butir], i, a) => s + (i < a.length - 1 ? butir && a[i + 1][1] ? ', ' : ' ' : '')).join('');
+const kolam = r => iniKolam(r.id) && iniCorat(r.isi);
 const judul = isi => ringkas(isi).judul || (ringkas(isi).foto ? 'Foto' : 'Catatan baru');
 
 export const folder = () => [...semua.values()].filter(r => r.jenis === 'folder').sort((a, b) => a.isi.nama.localeCompare(b.isi.nama, 'id', { numeric: true }));
@@ -61,7 +61,7 @@ function saring() {
   return catatan().filter(r => {
     if (!!r.isi.buang !== (map === SAMPAH)) return false;
     if (adaMap(map) && r.isi.folder !== map) return false;
-    return q.every(x => ringkas(r.isi).cari.includes(x));
+    return q.every(x => ringkas(r.isi).cari.includes(x) || kolam(r) && 'kolam ide'.includes(x));
   }).sort((a, b) => (b.isi.sematkan ? 1 : 0) - (a.isi.sematkan ? 1 : 0) || b.isi.diubah - a.isi.diubah);
 }
 
@@ -77,15 +77,16 @@ let hasil = [], tampil = 0, asalCari = false;
 const TAHAP = 60;
 
 function kartu(r, lokasi = true) {
-  const x = ringkas(r.isi), info = [iniCorat(r.isi) && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
+  const x = ringkas(r.isi), diKolam = kolam(r), info = [iniCorat(r.isi) && !diKolam && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
   const a = el('a', { href: alamat(r.id), class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
-    el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), judul(r.isi)), (x.cuplik || x.kunci) && el('span', {}, x.kunci ? 'Terkunci' : x.cuplik), el('small', {}, info));
-  if (x.foto) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
+    el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), diKolam ? 'Kolam ide' : judul(r.isi)), (x.cuplik || x.kunci || diKolam) && el('span', {}, x.kunci ? 'Terkunci' : diKolam ? cuplikan(gelembung(r.isi).at(-1)?.teks.split('\n') || [], true).slice(0, 140) : x.cuplik), el('small', {}, info));
+  if (x.foto && !diKolam) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
   return a;
 }
 /** Kata yang sedang dicari, kalau halaman ini dibuka dari hasil pencarian. */
 export function dariCari() { const k = asalCari ? kata.trim().toLowerCase() : ''; asalCari = false; return k; }
-export const terakhir = n => catatan().filter(r => !r.isi.buang).sort((a, b) => b.isi.diubah - a.isi.diubah).slice(0, n).map(r => kartu(r));
+/** Kolam ide punya pintunya sendiri di halaman depan, jadi tidak ikut di sini. */
+export const terakhir = n => catatan().filter(r => !r.isi.buang && !kolam(r)).sort((a, b) => b.isi.diubah - a.isi.diubah).slice(0, n).map(r => kartu(r));
 function tambah() {
   const wadah = $('#butir'), f = document.createDocumentFragment();
   let lalu = tampil ? kelompok(hasil[tampil - 1]) : null;
@@ -135,7 +136,7 @@ function gambarRel() {
 let tab = [];
 function gambarTab() {
   tab = tab.filter(id => id === dibuka || semua.has(id) && !semua.get(id).isi.buang);
-  $('#tab').replaceChildren(...tab.map(id => el('a', { href: '#/catatan/' + id, 'aria-current': id === dibuka && 'page' }, semua.has(id) ? judul(semua.get(id).isi) : 'Catatan baru')));
+  $('#tab').replaceChildren(...tab.map(id => el('a', { href: '#/catatan/' + id, 'aria-current': id === dibuka && 'page' }, semua.has(id) ? kolam(semua.get(id)) ? 'Kolam ide' : judul(semua.get(id).isi) : 'Catatan baru')));
 }
 function catatTab(id) { if (!tab.includes(id)) { tab.push(id); if (tab.length > 5) tab.splice(tab.findIndex(x => x !== id), 1); } }
 
@@ -444,7 +445,7 @@ function kepala() {
   $('#waktu').textContent = semua.has(dibuka) ? `Tersimpan otomatis, ${kapan(isi.diubah)}` : 'Langsung tulis saja, tersimpan sendiri';
   $('#chip-map').textContent = adaMap(isi.folder) ? semua.get(isi.folder).isi.nama : '+ Folder';
   $('#chip-map').hidden = !!isi.buang; $('#alat').hidden = !!isi.buang;
-  $('#di-sampah').hidden = !isi.buang; $('#buka-corat').hidden = !iniCorat(isi); $('#ajak-corat').hidden = semua.has(dibuka);
+  $('#di-sampah').hidden = !isi.buang; $('#buka-corat').hidden = !iniCorat(isi);
   if (editor.aktif === !!isi.buang) editor.aktif = !isi.buang;
 }
 function tandai() {
@@ -528,7 +529,6 @@ export function siapkan() {
   $('#chip-map').addEventListener('click', async e => { const j = e.currentTarget; await simpanSekarang(); if (semua.has(dibuka)) pilihFolder(j, dibuka); });
   $('#lain').addEventListener('click', async e => { const j = e.currentTarget; await simpanSekarang(); menuCatatan(j, dibuka); });
   $('#buka-corat').addEventListener('click', async () => { await simpanSekarang(); if (dibuka) location.replace(alamat(dibuka)); });
-  $('#ajak-corat button').addEventListener('click', coratBaru);
   $('#pulihkan').addEventListener('click', () => pulihkan(dibuka));
   for (const b of ['#baru', '#baru-hp']) $(b).addEventListener('click', catatanBaru);
   $('#map-lain').addEventListener('click', e => menuMap(e.currentTarget));

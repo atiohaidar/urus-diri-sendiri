@@ -80,6 +80,9 @@ def siap(b, email, cara): a = Aplikasi(b); masuk(a.g, email, cara); a.g.wait_for
 with browser() as b:
     email = f'apk{uuid.uuid4().hex[:8]}@uji.test'; a = siap(b, email, 'daftar'); lap = perangkat(b); masuk(lap, email)
     cek('tersambung ke jembatan', a.lapor['mulai'] == 1 and a.k.get('akun') and a.kue, a.lapor)
+    m, t = a.g.locator('#bicara-hp').bounding_box(), a.g.locator('#baru-cepat').bounding_box(); cek('Bicara: ikon mik di ujung kotak Tulis catatan', a.g.locator('.bawah').get_by_text('Bicara').count() == 0 and m['width'] >= 44 and t['x'] + t['width'] / 2 < m['x'] and m['x'] + m['width'] <= t['x'] + t['width'] and t['y'] <= m['y'], [m, t])
+    n = a.lapor['bicara']; a.g.click('#bicara-hp'); a.g.wait_for_timeout(200); cek('mik membuka Bicara, bukan catatan baru', a.lapor['bicara'] == n + 1 and a.g.locator('#ke-kolam').is_visible(), a.lapor); a.g.click('#h-lalu'); a.g.wait_for_timeout(250); cek('hari lain: tanpa mik', a.g.locator('#bicara-hp').is_hidden()); a.g.evaluate("location.hash='#/hari'"); a.g.wait_for_timeout(200)
+    if os.environ.get('SIMPAN_LAYAR'): a.g.screenshot(path=os.environ['SIMPAN_LAYAR'] + '/mik.png')
 
     if len(sys.argv) < 2:
         # Sudah terkirim di belakang layar, lalu disunting atau dihapus di laptop sebelum aplikasinya dibuka.
