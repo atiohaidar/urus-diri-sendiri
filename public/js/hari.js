@@ -147,7 +147,7 @@ export function siapkanHari() {
         el('button', { type: 'button', id: 'h-nanti', onclick: () => ke(geser(hari, 1)) }, el('span'), ikon('lanjut')))),
     el('div', { id: 'h-cerita-atas' }),
     el('div', { class: 'tulis-baris' }, el('button', { type: 'button', class: 'tulis-cepat', id: 'baru-cepat', onclick: catatanBaru }, ikon('tulis'), 'Tulis catatan')),
-    el('button', { type: 'button', class: 'ke-kolam', id: 'ke-kolam', onclick: bukaKolam }, ikon('ide'), 'Kolam ide'),
+    el('button', { type: 'button', class: 'ke-kolam', id: 'ke-kolam', 'aria-label': 'Kolam ide', title: 'Kolam ide', onclick: bukaKolam }, ikon('ide')),
     el('p', { class: 'niat', id: 'h-kecil', hidden: true }),
     el('div', { id: 'h-bagian-catatan', class: 'terakhir' }, el('div', { class: 'judul-baris' }, el('h2', {}, 'Catatan terakhir'), el('a', { class: 'polos', href: '#/catatan' }, 'Lihat semua')), el('div', { id: 'h-terakhir' })),
     el('div', { class: 'aman', id: 'h-aman', hidden: true }, el('p', {}, el('b', {}, 'Sudah tersimpan, tapi baru di perangkat ini.'), ' Kalau hilang atau rusak, tulisanmu ikut hilang. Dengan akun, ada salinannya dan bisa dibuka dari laptop atau HP lain.'), el('div', { class: 'tombol kiri' }, el('a', { class: 'garis', href: '#/daftar' }, 'Buat akun'), el('a', { class: 'polos', href: '#/masuk' }, 'Masuk'))),

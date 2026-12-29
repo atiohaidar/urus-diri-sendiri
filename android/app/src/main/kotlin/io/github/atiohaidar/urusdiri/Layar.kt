@@ -196,6 +196,8 @@ class Layar : Activity() {
                 jepretan = f to u
                 val k = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 k.clipData = ClipData.newRawUri("", u)
+                // Tombol kamera di halaman: langsung ke kamera, tanpa memilih dulu.
+                if (p.isCaptureEnabled && k.resolveActivity(packageManager) != null) k else
                 Intent.createChooser(i, "Ambil foto dari").putExtra(Intent.EXTRA_INITIAL_INTENTS, if (k.resolveActivity(packageManager) != null) arrayOf(k) else emptyArray())
             } catch (_: IllegalArgumentException) { i }
             return try { mulai(pilih, 1); true } catch (_: ActivityNotFoundException) { pilihBerkas = null; false }

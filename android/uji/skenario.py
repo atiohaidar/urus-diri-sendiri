@@ -112,6 +112,18 @@ def notifikasi_dan_tombol_kembali():
     sh('input keyevent BACK'); time.sleep(1); cek('tombol kembali: dari catatan ke daftar', kini()[1] == 'daftar', kini())
     hp.js("document.body.appendChild(document.createElement('dialog')).showModal()"); sh('input keyevent BACK'); time.sleep(1); cek('tombol kembali: menutup dialog dulu', not hp.js("!!document.querySelector('dialog[open]')") and kini()[1] == 'daftar', kini())
 @skenario
+def kamera_langsung():
+    sh(f'am start -n {PAKET}/.Layar --es buka hari'); time.sleep(1); hp.js("document.querySelector('#ke-kolam').click()"); time.sleep(.6); hp.js("document.querySelector('#ct-potret').click()"); time.sleep(4)
+    f = sh('dumpsys window | grep mCurrentFocus'); cek('tombol kamera langsung membuka kamera', 'camera' in f.lower() and 'chooser' not in f.lower() and 'resolver' not in f.lower(), f)
+    def deskripsi(*nama):
+        for _ in range(8):
+            for n in nama:
+                m = re.search(rf'content-desc="{n}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', hp.pohon(), re.I)
+                if m: x, y, X, Y = map(int, m.groups()); sh(f'input tap {(x + X) // 2} {(y + Y) // 2}'); return True
+            hp.ketuk_kalau('Next', 'While using the app', 'Got it')
+    deskripsi('Shutter', 'Take photo'); time.sleep(3); deskripsi('Done'); time.sleep(3)
+    cek('fotonya masuk ke Kolam ide', hp.js("document.querySelectorAll('#ct-lampir img').length") == 1, sh('dumpsys window | grep mCurrentFocus'))
+@skenario
 def ganti_akun():
     global email
     k, k2 = baru(), baru(); tulis_hp(k); hp.beres(); sinkron(lap); hp.js("import('/js/sinkron.js').then(m=>m.keluar())"); time.sleep(3)

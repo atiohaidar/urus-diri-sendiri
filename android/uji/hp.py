@@ -105,6 +105,13 @@ class HP:
             if m: x, y, X, Y = map(int, m.groups()); sh(f'input tap {(x + X) // 2} {(y + Y) // 2}'); return x, y, X, Y
         raise AssertionError(f'tidak ada tombol {teks!r}')
 
+def _ketuk_kalau(self, *teks):
+    t = self.pohon()
+    for x in teks:
+        m = re.search(rf'text="{re.escape(x)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t, re.I)
+        if m: a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1); return
+HP.ketuk_kalau = _ketuk_kalau
+
 def pasang(apk, suara=None):
     adb('root'); time.sleep(3); adb('wait-for-device')
     print(adb('install', '-r', '-g', apk, batas=300))

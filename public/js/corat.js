@@ -79,6 +79,7 @@ function gambarKirim() {
   B.kirim.setAttribute('aria-label', mik ? dengar ? 'Berhenti mendengarkan' : 'Bicara' : 'Kirim'); B.kirim.toggleAttribute('data-dengar', mik && !!dengar);
   if (B.kirim.dataset.rupa !== String(mik)) { B.kirim.dataset.rupa = String(mik); B.kirim.replaceChildren(ikon(mik ? 'mik' : 'kirim')); }
   B.ubah.hidden = !ubah; B.foto.hidden = !!ubah;
+  B.potret.hidden = !!ubah || !!B.teks.value.trim() || !matchMedia('(pointer: coarse)').matches;          // laptop: galeri saja
   B.teks.placeholder = dengar ? 'Mendengarkan…' : lampir.length ? 'Tambah tulisan, boleh kosong' : 'Tulis apa saja';
 }
 function tinggi() { const t = B.teks; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; gambarKirim(); }
@@ -150,8 +151,6 @@ async function lampirkan(files) {
   if (untuk !== id) return taruh(untuk, { teks: jadiTeks('', baru) }).catch(() => {});          // keburu pindah halaman: fotonya jangan hilang
   lampir = [...lampir, ...baru]; gambarLampir(); titipNanti(); B.teks.focus();
 }
-/** Di Android pemilih fotonya sering tidak menawarkan kamera, jadi ditanyakan dulu. iPhone dan laptop sudah menanyakannya sendiri. */
-const pilihFoto = e => /Android/.test(navigator.userAgent) ? menu(e.currentTarget, 'Kirim gambar', [{ teks: 'Kamera', ikon: 'kamera', saat: () => B.kamera.click() }, { teks: 'Galeri', ikon: 'foto', saat: () => B.galeri.click() }]) : B.galeri.click();
 
 // ---------- satu gelembung ----------
 function pilih(g, jangkar) {
@@ -285,7 +284,8 @@ export function siapkanCorat() {
     tanya: el('button', { type: 'button', class: 'chip', id: 'ct-tanya', onclick: tanyaAi }, 'Tanya AI'),
     turun: tombol('ct-turun turun', 'Ke bawah', 'lanjut', keBawah, 'ct-turun'),
     ubah: el('div', { class: 'ct-ubah', id: 'ct-ubah', hidden: true }, 'Mengubah ide', el('button', { type: 'button', class: 'polos', onclick: () => { selesaiUbah(true); B.teks.focus(); } }, 'Batal')),
-    foto: tombol('ikon-btn', 'Kirim gambar', 'foto', pilihFoto, 'ct-foto'),
+    foto: tombol('ikon-btn', 'Kirim gambar', 'foto', () => B.galeri.click(), 'ct-foto'),
+    potret: tombol('ikon-btn', 'Ambil foto', 'kamera', () => B.kamera.click(), 'ct-potret'),
     lampir: el('div', { class: 'ct-lampir', id: 'ct-lampir', hidden: true }),
     teks: el('textarea', { id: 'ct-teks', rows: '1', maxlength: String(MAKS), 'aria-label': 'Tulis satu ide', autocapitalize: 'sentences', oninput: ketik,
       // Di laptop Enter mengirim, di HP Enter membuat baris baru, sama seperti Tanya.
@@ -303,7 +303,7 @@ export function siapkanCorat() {
     el('header', { class: 'ct-kepala' }, el('a', { class: 'kembali', id: 'ct-kembali', href: '#/catatan' }, ikon('kembali'), el('span')), B.nama, el('span', { class: 'sela' }), B.topik, B.tanya, B.lain),
     B.gulir, el('div', { class: 'ct-apung' }, B.turun),
     el('form', { class: 'ct-form', onsubmit: e => { e.preventDefault(); if (B.teks.value.trim() || lampir.length || ubah) kirim(); else if (bisaSuara()) bicara(); } },
-      el('div', { class: 'ob-lebar' }, B.ubah, B.lampir, el('div', { class: 'ct-baris' }, el('div', { class: 'ct-kolom' }, B.teks, B.foto), B.kirim)), B.galeri, B.kamera));
+      el('div', { class: 'ob-lebar' }, B.ubah, B.lampir, el('div', { class: 'ct-baris' }, el('div', { class: 'ct-kolom' }, B.teks, B.foto, B.potret), B.kirim)), B.galeri, B.kamera));
   // Tombol kirim tidak boleh merebut fokus, supaya papan ketik HP tidak turun naik.
   B.kirim.addEventListener('mousedown', e => e.preventDefault());
   let tinggiLalu = 0;

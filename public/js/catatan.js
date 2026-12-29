@@ -79,7 +79,7 @@ const TAHAP = 60;
 function kartu(r, lokasi = true) {
   const x = ringkas(r.isi), diKolam = kolam(r), info = [iniCorat(r.isi) && !diKolam && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
   const a = el('a', { href: alamat(r.id), class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
-    el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), diKolam ? 'Kolam ide' : judul(r.isi)), (x.cuplik || x.kunci || diKolam) && el('span', {}, x.kunci ? 'Terkunci' : diKolam ? cuplikan(gelembung(r.isi).at(-1)?.teks.split('\n') || [], true).slice(0, 140) : x.cuplik), el('small', {}, info));
+    el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), diKolam ? 'Kolam ide' : judul(r.isi)), (x.cuplik || x.kunci || diKolam) && el('span', {}, x.kunci ? 'Terkunci' : diKolam ? cuplikan(gelembung(r.isi).at(-1)?.teks.split('\n') || [], true).slice(0, 140) || 'Foto' : x.cuplik), el('small', {}, info));
   if (x.foto && !diKolam) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
   return a;
 }
