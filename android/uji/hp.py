@@ -14,6 +14,7 @@ def adb(*a, batas=240):
     r = subprocess.run([ADB, '-e', *a], capture_output=True, text=True, timeout=batas)
     return (r.stdout + r.stderr).strip()
 sh = lambda t, **o: adb('shell', t, **o)
+def adb_sql(q): subprocess.run(['npx', 'wrangler', 'd1', 'execute', 'DB', '--local', '--command', q], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'), capture_output=True, check=True)
 
 class Perantara:
     """Duduk di antara aplikasi dan server, supaya jaringan bisa dirusak: putus, hilang (sampai tapi jawabannya hilang), gantung."""

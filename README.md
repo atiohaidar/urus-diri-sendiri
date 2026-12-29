@@ -90,6 +90,50 @@ Pendaftaran dibatasi 10 kali per jam per alamat IP. Kalau tes ditolak karena itu
 npx wrangler d1 execute DB --local --command "DELETE FROM percobaan"
 ```
 
+## Aplikasi Android
+
+Folder `android/`: Kotlin biasa, satu pustaka (`androidx.webkit`), APK rilis sekitar 0,35 MB. Layarnya web yang sama di WebView bawaan HP; yang ditambahkan hanya yang tidak bisa dikerjakan browser:
+
+- **Pengingat dan alarm.** Ajakan cerita harian saat Maghrib dan rutin yang ada jamnya. Maghrib dihitung di HP dari kota yang dipilih, tanpa internet dan tanpa izin lokasi. Hanya satu alarm terpasang pada satu waktu.
+- **Bagikan** teks, tautan, atau foto dari aplikasi lain; **Bicara** dan **Catat cepat** dari panel atas HP. Ditulis ke berkas dulu, jadi aman walau aplikasinya ditutup paksa.
+- **Sidik jari** untuk catatan terkunci. Sandinya disimpan terenkripsi dengan kunci di Android Keystore.
+- **Sinkron di belakang layar**, paling sering tiap empat jam, atau sekali begitu ada internet kalau ada yang belum terkirim. Penggabungan tetap hanya di `public/js/`; aplikasi cuma mengantar paket dan menyimpan tarikan mentah.
+
+Sisi webnya di `public/js/android.js`, yang hanya dimuat kalau ada jembatan `AndroidUrusDiri`. Browser biasa tidak terpengaruh.
+
+### Membangun APK
+
+Butuh JDK 17 ke atas dan Android SDK 36 (`ANDROID_HOME`).
+
+```
+cd android
+./gradlew testDebugUnitTest assembleRelease      # app/build/outputs/apk/release/
+```
+
+APK rilis harus ditandatangani dengan kunci yang **sama selamanya**; kalau hilang, pembaruan tidak bisa dipasang di atas yang lama. Kuncinya tidak pernah masuk git. Buat sekali saja, lalu cadangkan folder `~/.urus-diri` di tempat lain:
+
+```
+mkdir ~/.urus-diri
+keytool -genkeypair -keystore ~/.urus-diri/rilis.jks -alias urusdiri -keyalg RSA -keysize 3072 -validity 10000
+```
+
+Lalu buat `~/.urus-diri/kunci.properties` berisi tiga baris: `berkas=rilis.jks`, `sandi=…`, dan `alias=urusdiri`. Naikkan nomor versi tiap rilis: `./gradlew assembleRelease -Pnomor=2`. Pasang ke HP dengan `adb install -r <apk>`.
+
+### Mengetes
+
+```
+python test/ui_android.py            # sisi web dengan jembatan tiruan, tanpa emulator
+python test/ui_android.py 7 60       # kekacauan acak: benih, detik
+```
+
+Di emulator (Android 16 disarankan; WebView di image Android 14 macet kalau tanpa akselerasi):
+
+```
+npx wrangler pages dev --port 8798
+cd android && ./gradlew assembleRelease -Ptiruan -Pasal=http://localhost:8798
+python uji/skenario.py               # semua skenario, atau sebut namanya
+```
+
 ## Memasang
 
 Alamatnya https://urus-diri-sendiri.pages.dev. Setiap push ke `main` dibangun dan dipasang otomatis oleh Cloudflare Pages.

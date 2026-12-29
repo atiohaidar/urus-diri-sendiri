@@ -101,7 +101,6 @@ def sesi_kedaluwarsa_lalu_masuk_lagi():
     cek('diminta masuk lagi, tulisan tetap ada', s == 'masuk' and kata(hp.isi(), k) == 1, s)
     n = len(jalur.lewat); hp.tinggal(); time.sleep(3); hp.sinkron_latar(); time.sleep(8); n1 = len(jalur.lewat); time.sleep(8); cek('sinkron latar tidak mengulang terus', len(jalur.lewat) == n1 and n1 - n <= 3, [n, n1, len(jalur.lewat)])
     hp.buka(); hp.masuk(email); masuk(lap, email); sinkron(lap); cek('terkirim sesudah masuk lagi', kata(isi(lap), k) == 1)
-def adb_sql(q): subprocess.run(['npx', 'wrangler', 'd1', 'execute', 'DB', '--local', '--command', q], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'), capture_output=True, check=True)
 @skenario
 def berhenti_sendiri():
     hp.beres(); hp.tinggal(); time.sleep(12); n = len(jalur.lewat); time.sleep(20); cek('tidak ada permintaan selagi ditinggal', len(jalur.lewat) == n, [x[1:] for x in jalur.lewat[n:]][:6]); hp.buka()
