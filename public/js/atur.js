@@ -4,6 +4,7 @@ import * as s from './simpan.js';
 import { status, saatStatus, keluar, amankan, kirimDulu, jadwal } from './sinkron.js';
 import { bukaImpor } from './impor.js';
 import { aiNyala, olehAi, ringkasAi, bukaAturAi } from './ai-atur.js';
+import { caraCerita } from './cerita.js';
 import { $, el, dialog, tanya, kabar, tgl, fmt } from './ui.js';
 
 export const TEKS_STATUS = {
@@ -78,7 +79,9 @@ export function bukaAturan() {
         } }, 'Keluar'))),
       el('section', {}, el('h2', {}, 'Tampilan'), el('div', { class: 'tiga', role: 'group', 'aria-label': 'Tema' }, [['sistem', 'Ikut perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) =>
         el('button', { type: 'button', 'aria-pressed': String((localStorage.tema || 'sistem') === k), onclick: () => { window.pasangTema(k); gambar(); } }, t))),
-        el('label', { class: 'pilih' }, el('input', { type: 'checkbox', checked: localStorage.cekin !== 'sembunyi', onchange: e => { localStorage.cekin = e.target.checked ? 'tampil' : 'sembunyi'; dispatchEvent(new Event('ubah-tampilan')); } }), 'Tampilkan Check-in Maghrib di Hari ini')),
+        el('h3', { id: 'atur-cerita' }, 'Cerita harian di malam hari'), el('div', { class: 'tiga', role: 'group', 'aria-labelledby': 'atur-cerita' }, [['atas', 'Di Hari ini'], ['penuh', 'Layar penuh'], ['sembunyi', 'Sembunyi']].map(([k, t]) =>
+          el('button', { type: 'button', 'aria-pressed': String(caraCerita() === k), onclick: () => { localStorage.cerita = k; dispatchEvent(new Event('ubah-tampilan')); gambar(); } }, t))),
+        el('p', { class: 'redup' }, { atas: 'Pertanyaannya ada di atas halaman Hari ini sejak jam 5 sore.', penuh: 'Muncul satu layar penuh, sekali semalam, saat aplikasi dibuka sesudah jam 5 sore.', sembunyi: 'Tidak ditanya. Cerita lama tetap tersimpan.' }[caraCerita()])),
       el('section', {}, el('h2', {}, 'AI'), el('p', {}, aiNyala() ? `Menyala, memakai ${ringkasAi()}.` : 'Mati. Kalau dinyalakan, kamu bisa bertanya tentang isi catatanmu dan minta tulisan dirapikan. Tidak wajib.'),
         el('button', { type: 'button', class: 'garis', id: 'atur-ai', onclick: () => bukaAturAi(() => { if (d.open) gambar(); }) }, aiNyala() ? 'Atur AI' : 'Siapkan AI')),
       el('section', {}, el('h2', {}, 'Tulisanmu disimpan di mana'), el('ul', { class: 'poin' },

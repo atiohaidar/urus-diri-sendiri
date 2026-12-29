@@ -2,6 +2,7 @@ import { muat, semua, tulis } from './simpan.js';
 import { mulai, saatStatus } from './sinkron.js';
 import * as catatan from './catatan.js';
 import { siapkanHari, bukaHari, tutupHari } from './hari.js';
+import { perluPenuh } from './cerita.js';
 import { bukaAturan, TEKS_STATUS } from './atur.js';
 import { bukaMasuk, tutupMasuk } from './masuk.js';
 import { muatAi } from './ai-atur.js';
@@ -26,9 +27,9 @@ function rute() {
   if (layar === 'tanya') { tutupHari(); catatan.bukaCatatan(null); bukaTanya(); }
   else if (layar === 'hari') {
     catatan.bukaCatatan(null);
-    bukaHari(/^\d{4}-\d\d-\d\d$/.test(id || '') ? id : undefined);
+    bukaHari(/^\d{4}-\d\d-\d\d$/.test(id || '') ? id : undefined, bagian === 'cerita');
   } else { tutupHari(); catatan.bukaCatatan(id || null); }
-  if (layar !== 'catatan') asal = layar === 'hari' ? location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : '#/catatan';
+  if (layar !== 'catatan') asal = layar === 'hari' ? bagian === 'cerita' ? '#/hari' : location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : '#/catatan';
   $('#kembali').href = asal; $('#kembali span').textContent = asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini';
   document.querySelectorAll('[data-ke]').forEach(a => a.dataset.ke === (layar === 'hari' || layar === 'tanya' ? layar : 'catatan') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   catatan.gambarDaftar();
@@ -64,7 +65,9 @@ async function jalankan() {
   await muatAi().catch(console.error);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) muatAi().catch(() => {}); });       // mungkin diubah di tab lain
   addEventListener('hashchange', rute);
-  rute();
+  const ajakCerita = () => { if (!document.hidden && perluPenuh()) { history.replaceState(null, '', '#/cerita'); return true; } };
+  document.addEventListener('visibilitychange', () => { if (ajakCerita()) rute(); });
+  ajakCerita(); rute();
   saatStatus(({ kode, belum }) => {
     $('#status-teks').textContent = TEKS_STATUS[kode](belum);
     document.body.dataset.sinkron = kode;

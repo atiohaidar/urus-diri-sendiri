@@ -191,4 +191,4 @@ export function gabungIsi(dasar, kita, sana) {
   }
   return hasil;
 }
-const TEKS = new Set(['teks', 'berhasil', 'hambatan', 'besok', 'rencana', 'kerja']);
+const TEKS = new Set(['teks', 'berhasil', 'hambatan', 'besok', 'rencana', 'kerja', 'momen']);

@@ -168,8 +168,6 @@ select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px s
 .hari-pindah { display: flex; gap: 6px; width: 100%; margin-top: 8px; }
 .hari-pindah button { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 12px; border-radius: 8px; background: var(--bg-2); color: var(--body); font-size: 14px; white-space: nowrap; } .hari-pindah .ikon { width: 17px; height: 17px; }
 .ket:not(:empty) { font: 700 13px var(--display); margin-left: 10px; } .buka-atur:has(.ket:not(:empty)) { width: auto; display: inline-flex; align-items: center; gap: 6px; padding-right: 10px; background: var(--hedge-bg); color: var(--hedge-ink); } .buka-atur:has(.ket:not(:empty)) .titik { display: none; }
-.ajak[data-sudah] { background: var(--ok-bg); color: var(--ok-ink); }
-.alasan button[aria-pressed=true] { background: var(--dark); color: var(--on-dark); }
 .kode { display: block; margin-top: 12px; padding: 14px; border-radius: 8px; background: var(--bg-2); color: var(--text); font: 600 17px/1.5 "IBM Plex Mono", ui-monospace, Consolas, monospace; text-align: center; user-select: all; }
 .sandi { position: relative; } .sandi input { padding-right: 76px !important; } .sandi button { position: absolute; right: 6px; top: 2px; padding: 0 8px; }
 .pilih { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); cursor: pointer; } .pilih input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -193,28 +191,40 @@ select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px s
 .tambah { display: flex; align-items: center; gap: 12px; color: var(--muted); }
 .tambah input { flex: 1; min-width: 0; height: 46px; border: 0; background: none; outline: 0; color: var(--text); font-size: 16px; }
 .tambah:focus-within { color: var(--accent); }
-.cekin label { display: block; margin-top: 12px; font: 700 14px/1.5 var(--display); color: var(--body); }
-.cekin textarea { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; min-height: 46px; resize: none; overflow: hidden; border: 0; border-radius: 8px; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); }
-.cekin textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
-.cekin h3 { margin-top: 18px; font: 700 14px/1.5 var(--display); color: var(--body); }
-.cekin h3 small { display: block; font: 400 13px/1.5 var(--sans); color: var(--muted); }
-.alasan { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.alasan button { min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--bg-2); color: var(--body); font: 600 13.5px var(--sans); }
-#h-rencana { margin: 0; padding: 0; list-style: none; counter-reset: p; }
-#h-rencana li { counter-increment: p; display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line-soft); color: var(--text); }
-#h-rencana li::before { content: counter(p); flex: none; width: 22px; text-align: center; font-weight: 600; color: var(--muted); }
-#h-rencana span { flex: 1; min-width: 0; overflow-wrap: anywhere; } #h-rencana .ikon-btn { color: var(--muted); margin-right: -8px; }
-.ajak { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; padding: 12px 14px; border-radius: var(--radius); background: var(--inverse); color: var(--on-inverse); text-align: left; font: 400 14px/1.5 var(--sans); }
-.ajak b { display: block; font: 800 16px/1.4 var(--display); }
-.foto-baris { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+/* Cerita harian: satu pertanyaan sekaligus, tombolnya besar. */
+.hari .cerita h2 { flex: 1; font-size: 18px; outline: 0; }
+.cerita .judul-baris { align-items: flex-start; margin: 0; gap: 10px; }
+.cap { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-ink); font: 700 13.5px var(--display); }
+.overall, .cara { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.overall button { min-height: 52px; padding: 6px 10px; border-radius: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 700 15.5px var(--display); overflow-wrap: anywhere; }
+.overall button[aria-pressed=true] { background: var(--dark); color: var(--on-dark); box-shadow: none; }
+.overall .lain { background: none; box-shadow: none; color: var(--ok-ink); } .overall .lain:nth-child(odd) { grid-column: 1 / -1; }
+.cara > button { display: flex; align-items: center; min-height: 52px; justify-content: center; gap: 8px; font-size: 15px; } .cara > .utama { grid-column: 1 / -1; min-height: 58px; font-size: 16px; }
+.cerita form input { width: 100%; min-height: 50px; margin-top: 12px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: 16px var(--sans); }
+.cerita textarea { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; resize: none; overflow: hidden; border: 0; border-radius: 8px; background: var(--bg); color: var(--text); font: 17px/1.7 var(--sans); }
+.cerita :is(input, textarea):focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.cerita .tombol { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; } .cerita .tombol.kiri { justify-content: flex-start; margin: 6px 0 0 -10px; gap: 0; }
+.cerita .diary { margin: 6px 0 -4px -10px; } .cerita .foto-hari { margin-top: 10px; }
+.cerita [hidden] { display: none; }
+.milik { margin-top: 14px; } .milik ul { margin: 0; padding: 0; list-style: none; } .milik li { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--line-soft); color: var(--text); } .milik span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.momen { margin-top: 8px; color: var(--text); font: 16px/1.7 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Malam hari kolom kanan kosong, jadi Tugas dan Rutin yang berdampingan. */
+#h-cerita-bawah:empty { display: none; } .dua:has(#h-cerita-bawah:empty) > div:first-child { display: contents; }
+#h-cerita-atas:not(:empty) { margin-bottom: 12px; }
+.cerita dl, .riwayat dl { margin: 0; } :is(.cerita, .riwayat) dt { margin-top: 8px; font-size: 13px; color: var(--muted); } :is(.cerita, .riwayat) dd { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Satu layar penuh: hanya pertanyaannya. */
+[data-penuh] .bawah { display: none; }
+[data-penuh] .hari-isi { min-height: 100%; display: flex; flex-direction: column; justify-content: center; max-width: 460px; }
+[data-penuh] .hari-isi > :not(#h-cerita-atas) { display: none; }
+[data-penuh] .hari .cerita { background: none; padding: 0; margin: 0; } [data-penuh] .hari .cerita h2 { font-size: 26px; line-height: 1.3; }
+[data-penuh] .cerita > :is(.utama, .polos:not(.diary)) { width: 100%; min-height: 50px; margin-top: 16px; justify-content: center; } [data-penuh] .diary { display: none; }
 .foto-hari { display: flex; gap: 8px; } .foto-hari:empty { display: none; }
 .foto-hari img { display: block; width: 76px; height: 76px; object-fit: cover; border-radius: 8px; background: var(--bg-2); }
 .lihat-foto { padding: 12px; } .lihat-foto img { display: block; max-width: min(720px, calc(100vw - 48px)); max-height: 72dvh; border-radius: 8px; }
 .lihat-foto .tombol { display: flex; margin-top: 10px; }
 .riwayat article { padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
-.riwayat article > a { display: block; padding: 4px 0; font: 700 15px/1.5 var(--display); color: var(--text); } .riwayat .tautan { text-decoration: underline; }
-.riwayat dl { margin: 0; } .riwayat dt { margin-top: 8px; font-size: 13px; color: var(--muted); } .riwayat dd { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.riwayat .judul-baris { margin: 0; } .riwayat article a { display: block; padding: 4px 0; text-decoration: none; font: 700 15px/1.5 var(--display); color: var(--text); } .riwayat .tautan { text-decoration: underline; }
 .riwayat .foto-hari { margin-top: 10px; } .riwayat + button { margin-top: 14px; }
 
 /* ---------- dialog, kabar ---------- */
@@ -251,6 +261,7 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .aturan form { width: 100%; }
 .aturan b { color: var(--text); }
 .galat { color: var(--danger); font-size: 14px; }
+.aturan h3 { margin-top: 8px; font: 700 14px/1.5 var(--display); color: var(--body); }
 .tiga { display: flex; gap: 6px; flex-wrap: wrap; }
 .tiga button { min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--bg-2); color: var(--body); font-size: 14px; }
 .kabar { position: fixed; z-index: 9; left: 50%; bottom: calc(84px + var(--bawah)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 14px; padding: 11px 16px; border-radius: var(--radius); background: var(--inverse); color: var(--on-inverse); font-size: 14px; }
@@ -321,6 +332,7 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .alat { justify-content: center; padding: 5px 12px; } .alat button { flex: none; flex-direction: row; gap: 8px; height: 40px; padding: 0 14px; font-size: 14px; }
   .hari-isi { max-width: 1000px; padding: 24px 24px 60px; }
   .hari-pindah { width: auto; margin-top: 0; } .hari-pindah button { flex: none; background: none; box-shadow: inset 0 0 0 1px var(--border); }
+  body:not([data-penuh]) #h-cerita-atas .overall { grid-template-columns: repeat(4, 1fr); } body:not([data-penuh]) #h-cerita-atas .cara { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } body:not([data-penuh]) #h-cerita-atas .cara > .utama { grid-column: auto; min-height: 52px; }
   .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
   .ob-form { padding-bottom: 20px; } .ob-gulir { padding-top: 12px; }
   .kabar { bottom: 24px; } [data-layar=catatan] .kabar { bottom: 68px; } [data-layar=tanya] .kabar { bottom: 92px; }

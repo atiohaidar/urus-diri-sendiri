@@ -1,6 +1,6 @@
 # Urus Diri
 
-Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan Check-in Maghrib.
+Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan cerita harian.
 HTML, CSS, dan JavaScript biasa: tidak ada framework dan tidak ada proses build. Servernya Cloudflare Pages Functions dengan database D1.
 
 ## Menjalankan di komputer sendiri
@@ -56,7 +56,8 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 | `public/js/kunci.js` | Pengacakan catatan terkunci |
 | `public/js/ai.js`, `ai-data.js`, `ai-kerja.js` | AI: penyedia, yang boleh dibaca dan alat cari, obrolan dan rapikan |
 | `public/js/tanya.js`, `rapikan.js`, `ai-atur.js` | Layar AI |
-| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini dan Check-in Maghrib, riwayatnya, halaman masuk, pengaturan, impor |
+| `public/js/cerita.js`, `suara.js` | Cerita harian (`#/cerita` membukanya satu layar penuh) dan ucapan jadi tulisan. Suara hanya ada kalau aplikasi Android menyediakan `window.urusDiriSuara()` |
+| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini, Diary, halaman masuk, pengaturan, impor |
 
 ## Tes
 
@@ -70,7 +71,7 @@ Uji layar butuh `pip install playwright` (sekali `playwright install`) dan serve
 python test/ui_editor.py            # atau: ui_editor.py webkit / firefox
 python test/ui_sinkron.py
 python test/ui_lain.py
-python test/ui_cekin.py
+python test/ui_cerita.py
 python test/ui_aman.py              # kode pemulihan, ganti sandi, versi sebelumnya
 python test/ui_akun.py              # masuk, keluar, akun sama, akun beda
 python test/ui_cari.py

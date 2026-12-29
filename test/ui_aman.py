@@ -33,8 +33,7 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     r = p.evaluate("async([e,k])=>[(await fetch('/api/pulih',{method:'POST',body:JSON.stringify({email:e,kode:k,sandi:'sandi-baru-3'})})).status,(await fetch('/api/masuk',{method:'POST',body:JSON.stringify({email:e,sandi:'sandi-baru-1'})})).status]", [email, kode])
     cek('kode lama dan sandi lama mati', r == [400, 401], r)
     # besok
-    p.click('#h-nanti'); tunggu(p, "document.querySelector('#h-nama').textContent==='Besok'"); cek('besok tanpa check-in', p.locator('#h-cekin').is_hidden() and p.inner_text('#h-lalu').strip() == 'Hari ini')
+    p.click('#h-nanti'); tunggu(p, "document.querySelector('#h-nama').textContent==='Besok'"); cek('besok tanpa cerita', p.locator('#h-cerita').is_hidden() and p.inner_text('#h-lalu').strip() == 'Hari ini')
     cek('kepala tidak melebar', p.evaluate("document.querySelector('.hari').scrollWidth<=innerWidth")); p.click('#h-lalu')
-    p.locator('.alasan button', has_text='Lelah').click(); cek('alasan tampak terpilih', p.locator('.alasan [aria-pressed=true]').count() == 1); p.locator('.alasan button', has_text='Lelah').click(); cek('dan bisa dilepas', p.input_value('#h-hambatan') == '', p.input_value('#h-hambatan'))
     p.context.set_offline(True); tunggu(p, "document.body.dataset.sinkron==='offline'"); cek('offline tertulis di HP', p.locator('#hari .ket').inner_text() == 'Offline')
     cek('tanpa galat', not (g.galat + h.galat + p.galat), g.galat + h.galat + p.galat)
