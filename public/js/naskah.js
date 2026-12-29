@@ -64,7 +64,7 @@ export class NaskahKunci extends Naskah {
     this.antre = Promise.resolve();
   }
   async segel(isi) {
-    const { teks, ...lain } = isi, kunci = await acak(this.id, teks, this.tersimpan.kunci, this.kunciku);
+    const { teks, corat: _, ...lain } = isi, kunci = await acak(this.id, teks, this.tersimpan.kunci, this.kunciku);
     const nama = isi.ikut ? teks.split('\n').map(b => polosBaris(b).trim()).find(Boolean)?.slice(0, 120) : this.tersimpan.teks;
     return { ...lain, teks: nama || 'Catatan terkunci', kunci, ...(this.sisa.length && { kunciLain: this.sisa }) };
   }

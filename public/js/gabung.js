@@ -1,5 +1,6 @@
 // Penggabungan tiga arah: versi dasar + versi perangkat ini + versi perangkat lain.
 // Prinsipnya: kalau ragu, simpan keduanya. Tulisan tidak pernah dibuang diam-diam.
+import { gabungCorat, perluCorat } from './gelembung.js';
 
 /** JSON dengan urutan kunci tetap, supaya dua isi yang sama selalu jadi teks yang sama. */
 export const kanon = v => JSON.stringify(v, (_, x) =>
@@ -7,7 +8,7 @@ export const kanon = v => JSON.stringify(v, (_, x) =>
 const sama = (a, b) => kanon(a) === kanon(b);
 
 /** Untuk tiap unsur `a`, posisi pasangannya di `b` (atau -1). */
-function pasangan(a, b) {
+export function pasangan(a, b) {
   const hasil = new Array(a.length).fill(-1);
   let awal = 0, x = a.length, y = b.length;
   while (awal < x && awal < y && a[awal] === b[awal]) { hasil[awal] = awal; awal++; }
@@ -111,7 +112,7 @@ function mirip(x, y) {
   return x.startsWith(y) || y.startsWith(x) ? .5 : 0;     // kata terakhir masih diketik
 }
 /** Pasangkan baris lama dengan bentuk barunya, urutannya tetap. */
-function pasanganMirip(d, x) {
+export function pasanganMirip(d, x) {
   const n = d.length, m = x.length, L = m + 1, t = new Float64Array((n + 1) * L), nilai = new Float64Array(n * m), hasil = new Array(n).fill(-1);
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
     const s = nilai[i * m + j] = mirip(d[i], x[j]);
@@ -183,7 +184,8 @@ export function gabungIsi(dasar, kita, sana) {
   if (kita.kunci || sana.kunci) {
     Object.assign(hasil, gabungSegel(d, kita, sana));
     for (const k in hasil) if (hasil[k] === undefined) delete hasil[k];
-  }
+    if (hasil.kunci) delete hasil.corat;                    // yang terkunci tidak membawa jejak isinya
+  } else if (perluCorat(d, kita, sana)) Object.assign(hasil, gabungCorat(d, kita, sana));
   // Dibuang di satu perangkat tapi masih ditulis di perangkat lain: catatannya tetap hidup.
   if (hasil.buang && 'teks' in d) {
     const [buang, lain] = kita.buang ? [kita, sana] : [sana, kita];
