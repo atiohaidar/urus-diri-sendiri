@@ -1,5 +1,5 @@
 """Bagian Kotlin saja, tanpa membuka layar web: Bagikan, Bicara, sinkron latar, dan pengingat. Jalan juga di emulator yang WebView-nya macet.
-Pakai: python uji/tanpa_web.py [bagikan bicara pengingat balas]. Tanpa nama: semuanya."""
+Pakai: python uji/tanpa_web.py [bagikan bicara pengingat tugas balas]. Tanpa nama: semuanya."""
 from hp import *
 import tempfile
 P = os.path.join(tempfile.gettempdir(), 'urus-prefs.xml')
@@ -26,7 +26,7 @@ r, kue = api('/api/daftar', {'email': f'nat{uuid.uuid4().hex[:8]}@uji.test', 'sa
 server = lambda: [json.loads(d['isi']) | {'id': d['id']} for d in api('/api/sinkron?sejak=0', None, kue, akun)[0]['data'] if d['isi']]
 mati(); prefs(f'{DATA}/shared_prefs', 'sinkron', [('string', 'akun', akun), ('string', 'kue', kue), ('long', 'sampai', 0)])
 
-BAGIAN = sys.argv[1:] or ['bagikan', 'bicara', 'pengingat', 'balas']
+BAGIAN = sys.argv[1:] or ['bagikan', 'bicara', 'pengingat', 'tugas', 'balas']
 if 'bagikan' in BAGIAN:
     k = 'K' + uuid.uuid4().hex[:6]; t = time.time(); sh(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Beli susu {k}' -n {PAKET}/.Catat"); hp.ketuk('Simpan')
     cek('Bagikan: satu ketukan, tersimpan sebagai berkas', sampai(lambda: any(k in x['teks'] for x in titipan())), titipan())
@@ -57,6 +57,21 @@ if 'pengingat' in BAGIAN:
     alarm = lambda: sorted(set(re.findall(r'(Alarm\{\w+) type \d+ (?:when|origWhen) \d+ (?:whenElapsed \d+ )?'+re.escape(PAKET)+r'\}', sh('dumpsys alarm'))))      # dicacah per alarm: dumpsys menulis satu alarm di beberapa tempat
     pengingat({'tanggal': hari, 'sudah': ['r1'], 'terisi': True}); a = sampai(alarm); pengingat({'tanggal': hari, 'sudah': ['r1'], 'terisi': True}, 'false'); time.sleep(5); b = alarm()
     cek('satu alarm terpasang', a and len(a) == 1, a); cek('tetap satu waktu cerita disembunyikan', len(b) == 1, b)
+if 'tugas' in BAGIAN:
+    # Tugas dibuat di laptop, sampai lewat sinkron latar, lalu notifikasinya dipakai. Aplikasinya tidak pernah dibuka.
+    kini = lambda n=0: datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=n)
+    sh('cmd alarm set-timezone UTC; setprop persist.sys.timezone UTC'); sh(f'am force-stop {PAKET}'); time.sleep(1)
+    prefs(JADWAL, 'jadwal', [('boolean', 'rutinNyala', 'true'), ('long', 'terakhir', int(time.time() * 1000))])
+    def kirim(i, teks, jam, dasar=0, **k): return api('/api/sinkron', {'data': [{'id': i, 'jenis': 'tugas', 'isi': json.dumps({'teks': teks, 'tanggal': jam.strftime('%Y-%m-%d'), 'jam': jam.strftime('%H:%M'), 'selesai': None, 'dibuat': 1, **k}), 'dasar': dasar, 'kode': uuid.uuid4().hex[:7]}]}, kue, akun)
+    u = uuid.uuid4().hex[:6]; t1 = kini(1 if kini().second < 25 else 2); kirim('t1' + u, 'Kirim paket', t1); kirim('t2' + u, 'Sudah beres', t1, selesai='2026-01-01'); jadwal = lambda: sh(f'cat {JADWAL}/jadwal.xml')
+    sh('cmd statusbar collapse'); sh(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'pemicu sinkron' -n {PAKET}/.Catat"); hp.ketuk('Simpan'); time.sleep(1)
+    hp.sinkron_latar(2); cek('tugas dari laptop terjadwal di HP', sampai(lambda: 'Kirim paket' in jadwal(), 30) and 'Sudah beres' not in jadwal(), jadwal())
+    cek('berbunyi tepat pada jamnya', sampai(lambda: 'Kirim paket' in kabar(), 150), kabar()); sh('cmd statusbar expand-notifications'); time.sleep(1.5); hp.ketuk('10 menit lagi')
+    cek('10 menit lagi: hilang dan dijadwalkan ulang', sampai(lambda: 'Kirim paket' not in kabar() and 'name="tunda">[{' in jadwal(), 10), [kabar(), jadwal()])
+    x = re.sub(r'(&quot;waktu&quot;:)\d+', lambda m: m[1] + str(int(time.time() * 1000) - 1000), jadwal()); sh('cmd statusbar collapse'); sh(f'am force-stop {PAKET}'); open(P, 'w', encoding='utf-8').write(x); adb('push', P, f'{JADWAL}/jadwal.xml'); w = sh(f'stat -c %u {DATA}'); sh(f'chown {w}:{w} {JADWAL}/jadwal.xml; restorecon -RF {JADWAL}')
+    sh(f"sed -i -E 's/name=.terakhir. value=.[0-9]+./name=\"terakhir\" value=\"{int(time.time() * 1000) - 60000}\"/' {JADWAL}/jadwal.xml"); sh(f'am broadcast --include-stopped-packages -a io.github.atiohaidar.urusdiri.BUNYI -n {PAKET}/.Pengingat')
+    cek('sesudah ditunda: muncul lagi', sampai(lambda: 'Kirim paket' in kabar(), 10), kabar()); sh('cmd statusbar expand-notifications'); time.sleep(1.5); hp.ketuk('Sudah')
+    cek('Sudah: notifikasi pergi, centangnya dititipkan', sampai(lambda: 'Kirim paket' not in kabar() and 't1' + u in re.search(r'name="centang">([^<]*)', jadwal() + 'name="centang">')[1], 10), jadwal()); sh('cmd statusbar collapse')
 if 'balas' in BAGIAN:
     # Pertanyaan cerita dijawab langsung dari notifikasinya, dengan aplikasi mati.
     def tanya(cerita=None):

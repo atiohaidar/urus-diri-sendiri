@@ -45,7 +45,7 @@ object Matahari {
     }
 }
 
-/** `hari` mengikuti web: 0 = Minggu. Kosong berarti setiap hari. `ingat`: notif, alarm, atau tidak. */
+/** Juga dipakai untuk tugas berjam: `mulai` tanggalnya, `arsip` besoknya. `hari` mengikuti web: 0 = Minggu. Kosong berarti setiap hari. `ingat`: notif, alarm, atau tidak. */
 class Rutin(val id: String, val nama: String, val jam: LocalTime, val hari: Set<Int>, val mulai: String, val arsip: String, val ingat: String) {
     /** Sama dengan `terjadwal` di public/js/hari.js. */
     fun terjadwal(t: LocalDate) = t.toString().let { it >= mulai && (arsip.isEmpty() || it < arsip) } && (hari.isEmpty() || t.dayOfWeek.value % 7 in hari)
@@ -75,6 +75,12 @@ class Rencana(
         while (t <= akhir) { hasil += acara(t, zona); t = t.plusDays(1) }
         return hasil.filter { it.waktu in (dari + 1)..sampai }.sortedBy { it.waktu }
     }
-    /** Yang terdekat sesudah `dari`. Rutin mingguan paling jauh tujuh hari, jadi delapan hari cukup. */
-    fun berikut(dari: Long, zona: ZoneId): Acara? = antara(dari, dari + 9 * 86400_000L, zona).firstOrNull()
+    /** Yang terdekat sesudah `dari`. Rutin mingguan paling jauh tujuh hari, jadi delapan hari cukup; tugas dan rutin yang mulainya lebih jauh dicari dari tanggal mulainya. */
+    fun berikut(dari: Long, zona: ZoneId): Acara? {
+        fun cari(ms: Long) = antara(ms, ms + 9 * 86400_000L, zona).firstOrNull()
+        val kini = hari(dari, zona).toString()
+        return cari(dari) ?: rutin.map { it.mulai }.filter { it > kini }.distinct().sorted().firstNotNullOfOrNull { m ->
+            try { LocalDate.parse(m) } catch (_: Exception) { null }?.let { cari(maxOf(dari, it.atStartOfDay(zona).toInstant().toEpochMilli() - 1)) }
+        }
+    }
 }

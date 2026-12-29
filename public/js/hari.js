@@ -24,10 +24,13 @@ function beruntun(r, h) {
   return n;
 }
 
+/** Jam hanya berlaku di tanggalnya sendiri. Tugas yang terbawa dari kemarin tidak lagi punya jam. */
+const jamTugas = isi => isi.tanggal === hari ? isi.jam : '';
+
 function tugasHari(h) {
   const kini = tgl();
   return jenis('tugas').filter(({ isi }) => isi.selesai ? isi.selesai === h : h === kini ? isi.tanggal <= h : isi.tanggal === h)
-    .sort((a, b) => (a.isi.selesai ? 1 : 0) - (b.isi.selesai ? 1 : 0) || a.isi.dibuat - b.isi.dibuat);
+    .sort((a, b) => (a.isi.selesai ? 1 : 0) - (b.isi.selesai ? 1 : 0) || (jamTugas(a.isi) || '99').localeCompare(jamTugas(b.isi) || '99') || a.isi.dibuat - b.isi.dibuat);
 }
 
 function centang(id, label, on, saat, ...ekor) {
@@ -55,10 +58,12 @@ function gambar() {
   const tugas = tugasHari(hari);
   $('#h-tugas').replaceChildren(...tugas.map(r => centang(r.id, r.isi.teks, !!r.isi.selesai,
     on => tulis(r.id, 'tugas', { ...semua.get(r.id).isi, selesai: on ? hari : null }),
+    jamTugas(r.isi) && el('time', {}, jamTugas(r.isi)),
     !r.isi.selesai && r.isi.tanggal < hari && el('small', {}, 'dari ' + fmt({ day: 'numeric', month: 'short' })(dariTgl(r.isi.tanggal))),
     el('button', { type: 'button', class: 'ikon-btn', 'aria-label': 'Ubah tugas ' + r.isi.teks, onclick: () => ubahTugas(r.id) }, ikon('lain')))));
 
   $('#h-tanpa-alarm').hidden = hari <= kini;
+  $('#h-tanpa-alarm').textContent = 'Muncul di Hari ini pada tanggalnya. ' + (window.urusAndroid ? 'Isi jamnya kalau mau diingatkan.' : TANPA_BUNYI);
   const cek = isiHari(hari).cek || {};
   const rutin = jenis('rutin').filter(r => terjadwal(r.isi, hari)).sort((a, b) => (a.isi.jam || '99').localeCompare(b.isi.jam || '99') || a.isi.nama.localeCompare(b.isi.nama, 'id'));
   $('#h-rutin').replaceChildren(...rutin.map(r => {
@@ -80,14 +85,16 @@ function gambar() {
   if (fokus) wadah.querySelector(`[data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
 }
 
+const TANPA_BUNYI = 'Pengingatnya hanya berbunyi di aplikasi Android, jadi untuk yang penting pasang juga alarm HP.';
 function ubahTugas(id) {
-  const r = semua.get(id), i = el('input', { type: 'text', 'aria-label': 'Tugas', maxlength: '500' }), t = el('input', { type: 'date', 'aria-label': 'Tanggal' });
-  i.value = r.isi.teks; t.value = r.isi.tanggal;
+  const r = semua.get(id), i = el('input', { type: 'text', 'aria-label': 'Tugas', maxlength: '500' }), t = el('input', { type: 'date', 'aria-label': 'Tanggal' }), jam = el('input', { type: 'time', 'aria-label': 'Jam' });
+  i.value = r.isi.teks; t.value = r.isi.tanggal; jam.value = r.isi.jam || '';
+  const ingat = window.urusAndroid?.ingatRutin(r.isi);
   const d = dialog('tanya', el('form', { onsubmit: e => {
     e.preventDefault(); d.close();
-    if (i.value.trim() && semua.has(id)) tulis(id, 'tugas', { ...semua.get(id).isi, teks: i.value.trim(), tanggal: t.value || r.isi.tanggal });
+    if (i.value.trim() && semua.has(id)) tulis(id, 'tugas', { ...semua.get(id).isi, teks: i.value.trim(), tanggal: t.value || r.isi.tanggal, ...((jam.value || r.isi.jam) && { jam: jam.value, ...ingat?.nilai() }) });
     if (t.value && t.value !== r.isi.tanggal) kabar(`Dipindah ke ${panjang(dariTgl(t.value))}.`, 'Lihat', () => ke(t.value));
-  } }, el('h2', {}, 'Ubah tugas'), i, el('label', { class: 'isian' }, 'Untuk tanggal', t), el('p', { class: 'redup' }, 'Muncul di halaman tanggal itu, tanpa alarm.'), el('div', { class: 'tombol' },
+  } }, el('h2', {}, 'Ubah tugas'), i, el('label', { class: 'isian' }, 'Untuk tanggal', t), el('label', { class: 'isian' }, 'Jam, boleh kosong', jam), ingat?.unsur || el('p', { class: 'redup' }, TANPA_BUNYI), el('div', { class: 'tombol' },
     el('button', { type: 'button', class: 'polos bahaya', onclick: () => { d.close(); hapusTugas(id); } }, 'Hapus'), el('span', { class: 'sela' }), el('button', { type: 'button', class: 'garis', onclick: () => d.close() }, 'Batal'), el('button', { class: 'utama' }, 'Simpan'))));
 }
 function hapusTugas(id) {
@@ -159,8 +166,8 @@ export function siapkanHari() {
         tugasBaru.value = '';
         const id = idBaru('t');
         tulis(id, 'tugas', { teks, tanggal: hari, selesai: null, dibuat: Date.now() });
-        kabar(`Dicatat untuk ${namaPendek(hari) === 'Hari ini' ? 'hari ini' : panjang(dariTgl(hari))}, tanpa alarm.`, 'Ganti tanggal', () => semua.has(id) && ubahTugas(id));
-      } }, ikon('tambah'), tugasBaru), el('p', { class: 'redup', id: 'h-tanpa-alarm' }, 'Muncul di Hari ini pada tanggalnya. Belum ada bunyi pengingat, jadi untuk yang penting pasang juga alarm HP.')),
+        kabar(`Dicatat untuk ${namaPendek(hari) === 'Hari ini' ? 'hari ini' : panjang(dariTgl(hari))}.`, 'Atur jam', () => semua.has(id) && ubahTugas(id));
+      } }, ikon('tambah'), tugasBaru), el('p', { class: 'redup', id: 'h-tanpa-alarm' })),
     el('section', {}, el('div', { class: 'judul-baris' }, el('h2', {}, 'Rutin'), el('button', { type: 'button', class: 'polos', onclick: () => ubahRutin() }, 'Tambah')),
       el('ul', { class: 'cek', id: 'h-rutin' }), el('p', { class: 'redup', id: 'h-rutin-kosong' }, 'Hal yang ingin kamu lakukan berulang, misalnya olahraga atau baca buku.'))),
     el('div', { id: 'h-cerita-bawah' }))));

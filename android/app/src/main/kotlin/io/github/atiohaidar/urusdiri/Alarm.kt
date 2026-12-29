@@ -111,7 +111,10 @@ object Alarm {
     /** Data rutin dan centang terbaru dari layar web. */
     @Synchronized fun dariWeb(c: Context, rutin: JSONArray, cek: JSONObject, cerita: Boolean, pilihan: JSONArray?) {
         if (pilihan != null) Simpan.jadwal(c).edit().putString("pilihan", pilihan.toString()).commit()
+        val ada = (0 until rutin.length()).map { rutin.getJSONObject(it).getString("id") }.toSet()
+        val lama = JSONArray(Simpan.jadwal(c).getString("rutin", "[]")).let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("id") } }
         ubah(c) { putString("rutin", rutin.toString()); putString("cek", cek.toString()); putBoolean("cerita", cerita) }
+        for (id in lama) if (id !in ada) hentikan(c, id)                       // tugasnya selesai atau dihapus
         if (!cerita) c.getSystemService(NotificationManager::class.java).cancel("cekin", 1)
         sudahTakPerlu(c)
     }
@@ -131,9 +134,15 @@ object Alarm {
         // Yang sedang menanyakan momennya dibiarkan sampai momennya terisi.
         val lanjut = m.activeNotifications.any { it.tag == "cekin" && it.notification.extras.getBoolean("lanjut") }
         if (cek.optBoolean(if (lanjut) "bercerita" else "terisi")) m.cancel("cekin", 1)
-        cek.optJSONArray("sudah")?.let { a -> for (i in 0 until a.length()) m.cancel(a.getString(i), 1) }
+        cek.optJSONArray("sudah")?.let { a -> for (i in 0 until a.length()) hentikan(c, a.getString(i)) }
     }
 
+    /** Tugas berjam dari perangkat lain, disusun sama dengan `lapor` di public/js/android.js. */
+    fun tugasDariServer(c: Context, id: String, isi: JSONObject?) {
+        val t = try { LocalDate.parse(isi?.optString("tanggal").orEmpty()) } catch (_: Exception) { null }
+        val perlu = isi != null && t != null && isi.optString("jam").isNotEmpty() && (isi.isNull("selesai") || isi.optString("selesai").isEmpty())
+        dariServer(c, id, if (!perlu) null else JSONObject().put("nama", isi!!.optString("teks")).put("jam", isi.getString("jam")).put("mulai", t.toString()).put("arsip", t!!.plusDays(1).toString()).put("ingat", isi.optString("ingat")))
+    }
     /** Rutin yang diubah di perangkat lain, dari sinkron di belakang layar. */
     @Synchronized fun dariServer(c: Context, id: String, isi: JSONObject?) {
         val lama = JSONArray(Simpan.jadwal(c).getString("rutin", "[]"))
@@ -141,6 +150,7 @@ object Alarm {
         for (i in 0 until lama.length()) lama.getJSONObject(i).let { if (it.optString("id") != id) baru.put(it) }
         if (isi != null) baru.put(isi.put("id", id).apply { if (isNull("arsip")) remove("arsip"); if (optString("ingat").isEmpty()) put("ingat", "notif") })
         ubah(c) { putString("rutin", baru.toString()) }
+        if (isi == null) hentikan(c, id)
     }
     @Synchronized fun atur(c: Context, o: JSONObject) = ubah(c) {
         if (o.has("cekin")) putBoolean("cekin", o.getBoolean("cekin"))
@@ -168,6 +178,7 @@ object Alarm {
         val a = JSONArray(p.getString("centang", "[]")).put(JSONObject().put("rutin", id).put("tanggal", tanggal))
         p.edit().putString("centang", a.toString()).commit()
         hentikan(c, id)
+        Layar.adaTitipan()
     }
     /** "Jangan ingatkan lagi" langsung dari notifikasinya. */
     @Synchronized fun cukup(c: Context) {
@@ -225,8 +236,8 @@ object Alarm {
         fun buat(id: String, nama: String, penting: Int, f: NotificationChannel.() -> Unit = {}) = NotificationChannel(id, nama, penting).apply(f)
         m.createNotificationChannels(listOf(
             buat("cekin", "Cerita harian saat Maghrib", NotificationManager.IMPORTANCE_HIGH),
-            buat("rutin", "Pengingat rutin", NotificationManager.IMPORTANCE_HIGH),
-            buat("alarm", "Alarm rutin", NotificationManager.IMPORTANCE_HIGH) {
+            buat("rutin", "Pengingat rutin dan tugas", NotificationManager.IMPORTANCE_HIGH),
+            buat("alarm", "Alarm rutin dan tugas", NotificationManager.IMPORTANCE_HIGH) {
                 setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 enableVibration(true); vibrationPattern = longArrayOf(0, 600, 400, 600, 400)
             },

@@ -140,6 +140,7 @@ object Server {
                 val id = b.getString("id")
                 if (id in titipan) Titipan.tandai(c, id, "tiba")
                 if (id.startsWith("hari-") && !b.isNull("isi")) Alarm.hariDariServer(c, id.drop(5), JSONObject(b.getString("isi")))
+                if (b.optString("jenis") == "tugas") Alarm.tugasDariServer(c, id, if (b.optInt("hapus") == 1 || b.isNull("isi")) null else JSONObject(b.getString("isi")))
                 if (b.optString("jenis") == "rutin") Alarm.dariServer(c, id, if (b.optInt("hapus") == 1 || b.isNull("isi")) null else JSONObject(b.getString("isi")))
             }
             if (!o.optBoolean("lagi")) return

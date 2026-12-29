@@ -58,6 +58,13 @@ class UjiHitungan {
         assertEquals("cekin", b.jenis); assertEquals("2026-12-30", Instant.ofEpochMilli(b.waktu).atZone(wib).toLocalDate().toString())
         assertEquals(2, r.antara(ms("2026-12-30 00:00"), ms("2026-12-31 00:00"), wib).size)
     }
+    @Test fun tugasBerjamSekaliSaja() {
+        val r = Rencana(listOf(rutin("dekat", "09:00", mulai = "2026-12-30", arsip = "2026-12-31"), rutin("jauh", "10:30", mulai = "2027-03-01", arsip = "2027-03-02")))
+        assertEquals(ms("2026-12-30 09:00"), r.berikut(ms("2026-12-29 12:00"), wib)!!.waktu)
+        val b = r.berikut(ms("2026-12-30 09:00"), wib)!!                     // dua bulan lagi pun tetap terpasang
+        assertEquals("jauh", b.id); assertEquals(ms("2027-03-01 10:30"), b.waktu)
+        assertNull(r.berikut(b.waktu, wib))
+    }
     @Test fun tundaanIkutDihitung() {
         val r = Rencana(tunda = listOf(Acara(500_000, "rutin", "x", "x")))
         assertEquals("x", r.berikut(100_000, wib)!!.id); assertNull(r.berikut(500_000, wib))

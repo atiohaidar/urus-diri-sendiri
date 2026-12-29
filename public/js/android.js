@@ -4,6 +4,7 @@ import * as s from './simpan.js';
 import { status, saatStatus, pengait } from './sinkron.js';
 import { kanon } from './gabung.js';
 import { terjawab, bermomen, caraCerita, semuaPilihan, jawabDariKabar } from './cerita.js';
+import { geser } from './tanggal.js';
 import { $, el, kabar, tgl, fmt } from './ui.js';
 
 const jembatan = window.AndroidUrusDiri, menunggu = new Map();
@@ -82,7 +83,9 @@ const serahkan = () => antre = antre.then(async () => {
   }
   for (const c of a.centang) {
     const id = 'hari-' + c.tanggal, isi = s.semua.get(id)?.isi || {};
-    if (s.semua.has(c.rutin) && !isi.cek?.[c.rutin]) await s.tulis(id, 'hari', { ...isi, cek: { ...isi.cek, [c.rutin]: 1 } });
+    const r = s.semua.get(c.rutin);
+    if (r?.jenis === 'tugas') { if (!r.isi.selesai) await s.tulis(c.rutin, 'tugas', { ...r.isi, selesai: c.tanggal }); }
+    else if (r && !isi.cek?.[c.rutin]) await s.tulis(id, 'hari', { ...isi, cek: { ...isi.cek, [c.rutin]: 1 } });
   }
   const jawaban = a.jawaban || [];          // aplikasi versi lama belum mengirimnya
   for (const j of jawaban) await jawabDariKabar(j);
@@ -124,6 +127,8 @@ function lapor() {
   for (const { id, jenis, isi } of s.semua.values()) {
     if (isi.kunci) kunci.add(namaKunci(isi.kunci));
     if (jenis === 'rutin' && isi.jam && (!isi.arsip || isi.arsip > kini)) rutin.push({ id, nama: isi.nama, jam: isi.jam, hari: isi.hari || [], mulai: isi.mulai || '', arsip: isi.arsip || '', ingat: isi.ingat || 'notif' });
+    // Tugas berjam: rutin yang berlaku satu hari saja. Kemarin ikut, untuk yang ditunda lewat tengah malam.
+    if (jenis === 'tugas' && isi.jam && !isi.selesai && isi.tanggal >= geser(kini, -1)) rutin.push({ id, nama: isi.teks, jam: isi.jam, hari: [], mulai: isi.tanggal, arsip: geser(isi.tanggal, 1), ingat: isi.ingat || 'notif' });
   }
   const k = { akun: akun || '', sampai: s.meta.sampai, rutin, cek: { tanggal: kini, sudah: Object.keys(hari.cek || {}), terisi: terjawab(hari), bercerita: bermomen(hari) || !!hari.lewat }, cerita: caraCerita() !== 'sembunyi', pilihan: semuaPilihan().slice(0, 8), kunci: [...kunci] }, teks = JSON.stringify(k);
   if (teks !== keadaanLalu) { keadaanLalu = teks; minta('keadaan', k).catch(() => { keadaanLalu = null; }); }
@@ -182,8 +187,8 @@ function aturan() {
         pilihan('Kota, pilih yang terdekat', p.semuaKota.map(x => el('optgroup', { label: x.provinsi }, x.kota.map(k => el('option', { value: k }, k)))), p.kota, v => atur({ kota: v })),
         pilihan('Kapan diingatkan', JEDA.map(([n, t]) => el('option', { value: String(n) }, t)), String(p.jeda), v => atur({ jeda: +v })),
         el('p', {}, `Hari ini Maghrib di ${p.kota} sekitar ${jam(new Date(p.maghrib))}. Dihitung di HP, tanpa internet dan tanpa melihat lokasimu.`)] : []),
-      centang('Ingatkan rutin yang ada jamnya', p.rutin, on => atur({ rutin: on })),
-      ...(p.rutin ? [el('p', {}, 'Pilih notifikasi biasa atau alarm yang terus berbunyi di masing-masing rutin.')] : []),
+      centang('Ingatkan rutin dan tugas yang ada jamnya', p.rutin, on => atur({ rutin: on })),
+      ...(p.rutin ? [el('p', {}, 'Pilih notifikasi biasa atau alarm yang terus berbunyi di masing-masing rutin dan tugas.')] : []),
       ...(!nyala && !p.izin ? [el('p', {}, 'Kalau dinyalakan, HP akan menanyakan izin notifikasi supaya pengingatnya bisa muncul.')] : []),
       ...(nyala && !p.izin ? [el('p', { class: 'awas' }, 'Notifikasi untuk Urus Diri masih dimatikan, jadi pengingatnya tidak akan muncul.'), el('button', { type: 'button', class: 'garis', onclick: () => minta('izinkan') }, 'Buka pengaturan notifikasi')] : []),
       ...(nyala && p.izin ? [el('button', { type: 'button', class: 'garis', onclick: () => minta('coba', {}, 0) }, 'Coba sekarang')] : []),
@@ -198,13 +203,18 @@ function aturan() {
   return [wadah];
 }
 
-/** Pilihan pengingat di dialog rutin, menggantikan keterangan "belum bisa membunyikan alarm". */
+/** Pilihan pengingat di dialog rutin dan tugas, menggantikan keterangan "belum bisa membunyikan alarm". */
 function ingatRutin(lama) {
   const p = el('select', { 'aria-label': 'Pengingat' }, [['notif', 'Notifikasi biasa'], ['alarm', 'Alarm, berbunyi sampai dihentikan'], ['tidak', 'Tidak usah']].map(([v, t]) => el('option', { value: v }, t)));
   p.value = lama?.ingat || 'notif';
   const ket = el('p', { class: 'redup' });
-  minta('pengingat').then(k => { ket.textContent = k.rutin ? 'Berbunyi di HP ini pada jamnya, juga tanpa internet.' : 'Pengingat rutin belum menyala. Nyalakan di Pengaturan → Pengingat di HP ini.'; });
-  return { unsur: el('div', { class: 'ingat' }, el('label', { class: 'isian' }, 'Pengingat, kalau jamnya diisi', p), ket), nilai: () => ({ ingat: p.value }) };
+  const nyalakan = el('button', { type: 'button', class: 'garis', hidden: true, onclick: async () => { try { await minta('atur', { rutin: true }, 0); } catch (e) { kabar(e.message); } periksa(); } }, 'Nyalakan pengingat');
+  const periksa = () => minta('pengingat').then(k => {
+    nyalakan.hidden = k.rutin && k.izin;
+    ket.textContent = k.rutin && k.izin ? 'Berbunyi di HP ini pada jamnya, juga tanpa internet.' : k.rutin ? 'Notifikasi untuk Urus Diri masih dimatikan di pengaturan HP.' : 'Pengingat di HP ini belum menyala.';
+  });
+  periksa();
+  return { unsur: el('div', { class: 'ingat' }, el('label', { class: 'isian' }, 'Pengingat, kalau jamnya diisi', p), ket, nyalakan), nilai: () => ({ ingat: p.value }) };
 }
 
 /** WebView tidak bisa mengunduh, jadi cadangan disimpan lewat pemilih berkas HP. */

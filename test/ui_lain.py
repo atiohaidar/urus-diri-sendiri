@@ -22,6 +22,7 @@ with browser() as b:
     h.get_by_label('bayar listrik', exact=True).click(); h.wait_for_timeout(200)
     h.get_by_role('button', name='Tambah', exact=True).click(); h.get_by_label('Nama rutin').fill('Olahraga'); h.get_by_label('Jam').fill('05:30'); h.get_by_role('button', name='Simpan').click()
     h.locator('#h-rutin input').check(); h.clock.run_for(1000); h.evaluate("import('/js/simpan.js').then(m=>{const i='hari-2026-12-28';return m.tulis(i,'hari',{...m.semua.get(i)?.isi,besok:'tidur lebih awal'})})")
+    h.get_by_role('button', name='Ubah tugas cuci motor').click(); h.fill('dialog input[type=time]', '16:30'); h.locator('dialog .utama').click(); h.wait_for_timeout(150); cek('jam tugas tampil', h.locator('#h-tugas time').all_inner_texts() == ['16:30'], h.locator('#h-tugas time').all_inner_texts())
     cek('tugas selesai turun ke bawah', h.locator('#h-tugas li span').all_inner_texts() == ['cuci motor', 'bayar listrik'], h.locator('#h-tugas li span').all_inner_texts())
     h.clock.fast_forward(20 * 3600_000); h.wait_for_timeout(200)
     cek('lewat tengah malam pindah hari', '29 Desember' in h.inner_text('#h-tanggal'), h.inner_text('#h-tanggal'))

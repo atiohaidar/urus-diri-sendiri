@@ -38,7 +38,7 @@ export function lihat(r) {
     const h = r.id.slice(5);
     x = { judul: 'Check-in ' + tanggal(dariTgl(h)), isi: ISIAN_HARI.map(([k, n]) => [k, i[n]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `${k}: ${v.trim()}`).join('\n'), hari: [h], ke: '#/hari/' + h };
   } else if (r.jenis === 'tugas') {
-    x = { judul: potong(i.teks || 'Tugas', 80), isi: `${i.teks || ''}\n${i.selesai ? 'Selesai ' + hariRapi(i.selesai) : 'Belum selesai, untuk ' + hariRapi(i.tanggal)}`, hari: [i.selesai || i.tanggal || ''], ke: '#/hari/' + (i.selesai || i.tanggal) };
+    x = { judul: potong(i.teks || 'Tugas', 80), isi: `${i.teks || ''}\n${i.selesai ? 'Selesai ' + hariRapi(i.selesai) : 'Belum selesai, untuk ' + hariRapi(i.tanggal) + (i.jam ? ' jam ' + i.jam : '')}`, hari: [i.selesai || i.tanggal || ''], ke: '#/hari/' + (i.selesai || i.tanggal) };
   } else {
     x = { judul: potong(i.nama || 'Rutin', 80), isi: `${i.nama || ''}${i.jam ? ', jam ' + i.jam : ''}, sejak ${hariRapi(i.mulai)}${i.arsip ? ', berhenti ' + hariRapi(i.arsip) : ''}`, hari: [], ke: '#/hari' };
   }

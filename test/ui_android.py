@@ -107,6 +107,14 @@ with browser() as b:
         cek('momen ditambahkan di bawahnya, overall yang lebih baru tidak ditimpa', hr(lap)['momen'] == 'ketemu teman lama\nlalu makan bakso' and hr(lap)['overall'] == 'Berkesan' and not a.jawaban and 'hari-ngawur' not in isi(a.g), hr(lap))
         a.g.evaluate("location.hash='#/cerita'"); a.g.wait_for_timeout(300); a.g.get_by_role('button', name='Ubah tulisan').click(); a.g.locator('#h-momen').press_sequentially(' enak'); a.jawaban = [{'tanggal': h, 'waktu': 9e12, 'momen': 'pulang naik kereta'}]
         a.g.evaluate("AndroidUrusDiri.onmessage({data:JSON.stringify({kabar:'titipan'})})"); a.g.wait_for_timeout(600); cek('dijawab selagi menulis: dua-duanya ada', hr(a.g)['momen'] == a.g.input_value('#h-momen') == 'ketemu teman lama\nlalu makan bakso enak\npulang naik kereta', [hr(a.g), a.g.input_value('#h-momen')]); a.g.evaluate("location.hash='#/hari'"); tenang(a, lap)
+        # Tugas berjam: dilaporkan sebagai rutin satu hari, bisa dicentang dari notifikasi
+        g = a.g; g.evaluate("location.hash='#/hari'"); g.fill('#h-tugas-baru', 'telepon bank'); g.press('#h-tugas-baru', 'Enter'); g.get_by_role('button', name='Atur jam').click(); g.fill('dialog input[type=time]', '23:58'); g.select_option('dialog select', 'alarm'); cek('ditawari menyalakan pengingat', g.get_by_role('button', name='Nyalakan pengingat').is_visible()); g.locator('dialog .utama').click(); g.wait_for_timeout(1400)
+        besok = g.evaluate("import('/js/tanggal.js').then(m=>m.geser(m.tgl(),1))"); tb = lambda: [r for r in a.k['rutin'] if r['nama'] == 'telepon bank']
+        for _ in range(30):
+            if tb(): break
+            g.wait_for_timeout(200)
+        cek('tugas berjam dilaporkan ke HP', [(r['jam'], r['mulai'], r['arsip'], r['ingat'], r['hari']) for r in tb()] == [('23:58', h, besok, 'alarm', [])], a.k['rutin'])
+        i = tb()[0]['id']; a.bunuh(); a.centang = [{'rutin': i, 'tanggal': h}]; a.buka(); tenang(a, lap); a.g.wait_for_timeout(1300); cek('Sudah di notifikasi: tugas selesai, juga di laptop', isi(a.g)[i]['selesai'] == isi(lap)[i]['selesai'] == h and not a.centang and not tb(), [isi(lap)[i], tb()])
         # Tanpa akun
         t = Aplikasi(b); k = baru(); t.bunuh(); t.catat('Sendiri ' + k); t.latar(); t.buka(); t.g.wait_for_timeout(300); cek('tanpa akun: tetap jadi catatan', kata(isi(t.g), k) == 1 and not t.titipan)
         # Cerita harian
