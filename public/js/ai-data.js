@@ -19,7 +19,7 @@ export function boleh(r, semua, hari = true) {
 
 const tanggal = fmt({ day: 'numeric', month: 'short', year: 'numeric' }), panjang = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const hariRapi = h => /^\d{4}-\d\d-\d\d$/.test(h) ? tanggal(dariTgl(h)) : 'tanpa tanggal';
-const potong = (s, n) => s.length > n ? s.slice(0, n).trimEnd() + '…' : s;
+export const potong = (s, n) => s.length > n ? s.slice(0, n).trimEnd() + '…' : s;
 const NAMA = { catatan: 'Catatan', hari: 'Check-in', tugas: 'Tugas', rutin: 'Rutin' };
 
 /** Isian hari yang dibaca AI, berurutan. Isian baru cukup ditambah di sini; yang lama tetap ada untuk data lama. */
@@ -47,7 +47,7 @@ export function lihat(r) {
   return x;
 }
 const kecil = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const kataDari = s => [...new Set(kecil(s).match(/[\p{L}\p{N}]+/gu) || [])].filter(k => k.length > 1).slice(0, 24);
+export const kataDari = s => [...new Set(kecil(s).match(/[\p{L}\p{N}]+/gu) || [])].filter(k => k.length > 1).slice(0, 24);
 const jumlah = (s, k) => { let n = 0; for (let i = s.indexOf(k); i >= 0 && n < 20; i = s.indexOf(k, i + k.length)) n++; return n; };
 
 /** Contoh pertanyaan yang memang ada jawabannya di tulisan pengguna, paling banyak tiga. Disusun di perangkat, tanpa AI. */
@@ -72,8 +72,13 @@ export function cocokDitandai(semua, tanya) {
     .map(r => ({ id: r.id, x: lihat(r) })).filter(({ x }) => k.filter(q => x.cari.includes(q)).length >= perlu).slice(0, 3).map(({ x }) => ({ judul: x.judul, ke: x.ke }));
 }
 
+/** Beri nilai kecocokan pada tiap { x: lihat(r) }; yang tidak memuat satu kata pun dibuang. Kata yang jarang lebih berarti. */
+export function nilai(semuanya, k) {
+  const berat = k.map(q => Math.log(1 + semuanya.length / (1 + semuanya.filter(({ x }) => x.cari.includes(q)).length)));
+  return semuanya.map(d => ({ ...d, nilai: k.reduce((n, q, i) => { const j = jumlah(d.x.cari, q); return j ? n + berat[i] * (1 + Math.log(j)) * (d.x.cariJudul.includes(q) ? 2 : 1) : n; }, 0) })).filter(d => d.nilai);
+}
 /** Potongan di sekitar kata yang ketemu. */
-function cuplik(x, kata) {
+export function cuplik(x, kata) {
   const isi = x.isi.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), bagian = []; let akhir = -1;
   for (const p of kata.map(k => x.cari.indexOf(k)).filter(p => p >= 0).sort((a, b) => a - b)) {
     if (p < akhir || bagian.length === 3) continue;
@@ -124,9 +129,7 @@ export class Pembaca {
     const baru = d => d.x.hari.reduce((a, b) => a > b ? a : b, '');
     let hasil;
     if (k.length) {
-      const berat = k.map(q => Math.log(1 + semuanya.length / (1 + semuanya.filter(({ x }) => x.cari.includes(q)).length)));
-      hasil = semuanya.map(d => ({ ...d, nilai: k.reduce((n, q, i) => { const j = jumlah(d.x.cari, q); return j ? n + berat[i] * (1 + Math.log(j)) * (d.x.cariJudul.includes(q) ? 2 : 1) : n; }, 0) })).filter(d => d.nilai);
-      hasil.sort((a, b) => b.nilai - a.nilai || (baru(b) > baru(a) ? 1 : -1));
+      hasil = nilai(semuanya, k).sort((a, b) => b.nilai - a.nilai || (baru(b) > baru(a) ? 1 : -1));
     } else hasil = semuanya.sort((a, b) => baru(b) > baru(a) ? 1 : baru(b) < baru(a) ? -1 : 0);
     const mulai = Math.max(0, Math.trunc(+lewati) || 0), tampil = hasil.slice(mulai, mulai + TAMPIL);
     if (!tampil.length) return hasil.length ? 'Tidak ada hasil lagi.' : 'Tidak ketemu. Coba kata lain yang artinya mirip.';

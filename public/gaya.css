@@ -303,6 +303,16 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .impor { display: grid; gap: 12px; } .impor .poin { overflow-wrap: anywhere; } .impor summary { cursor: pointer; font: 700 14px/1.6 var(--display); color: var(--text); padding: 8px 0; } .impor ol { margin: 0; padding-left: 20px; } .impor details .kecil { margin-top: 8px; }
 
+.alamat { display: block; padding: 10px 12px; border-radius: 8px; background: var(--bg-2); color: var(--text); font: 500 14px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.sambungan { width: 100%; }
+.sambungan li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.sambungan span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sambungan small { display: block; font-size: 13px; color: var(--muted); }
+.sambungan .garis { flex: none; min-height: 44px; }
+.aturan details { width: 100%; }
+.aturan summary { cursor: pointer; padding: 8px 0; font: 700 14px/1.6 var(--display); color: var(--text); }
+.aturan details .langkah { margin-top: 10px; }
+
 /* ---------- masuk ---------- */
 .masuk, [data-layar=masuk] :is(.daftar, .lembar, .bawah, .atas) { display: none !important; }
 [data-layar=masuk] .masuk { display: block !important; flex: 1; min-height: 0; overflow-y: auto; }

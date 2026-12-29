@@ -13,7 +13,7 @@ function atur(kode, belum = status.belum) {
 class PerluMasuk extends Error {}
 class Ditolak extends Error {}
 
-async function minta(jalur, opsi = {}) {
+export async function minta(jalur, opsi = {}) {
   const akun = s.meta.akun?.id;
   const r = await fetch(jalur, {
     ...opsi, signal: AbortSignal.timeout(30_000),
@@ -24,7 +24,7 @@ async function minta(jalur, opsi = {}) {
   if (r.status === 401 && akun) throw new PerluMasuk(pesan);
   throw Object.assign(new Ditolak(pesan), { status: r.status });
 }
-const kirimJson = (jalur, data) => minta(jalur, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json());
+export const kirimJson = (jalur, data) => minta(jalur, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json());
 
 async function tarik(akun) {
   while (true) {
