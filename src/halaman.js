@@ -4,7 +4,7 @@
 import { acak } from './umum.js';
 
 const GANTI = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const h = s => String(s ?? '').replace(/[&<>"']/g, c => GANTI[c]);
+const amankan = s => String(s ?? '').replace(/[&<>"']/g, c => GANTI[c]);
 
 // Warnanya sama dengan public/gaya.css.
 const GAYA = `
@@ -43,8 +43,8 @@ function halaman(judul, isi, { status = 200, pindah, kue } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F4F4F0">
 <meta name="robots" content="noindex">
-${pindah ? `<meta http-equiv="refresh" content="0;url=${h(pindah)}">` : ''}
-<title>${h(judul)}</title>
+${pindah ? `<meta http-equiv="refresh" content="0;url=${amankan(pindah)}">` : ''}
+<title>${amankan(judul)}</title>
 <script src="/js/tema.js" nonce="${sekali}"></script>
 <style nonce="${sekali}">${GAYA}</style>
 </head>
@@ -70,41 +70,58 @@ ${isi}
   return new Response(html, { status, headers: kepala });
 }
 
-const tersembunyi = isian => Object.entries(isian).map(([k, v]) => `<input type="hidden" name="${h(k)}" value="${h(v)}">`).join('\n');
+const tersembunyi = isian =>
+  Object.entries(isian)
+    .map(([k, v]) => `<input type="hidden" name="${amankan(k)}" value="${amankan(v)}">`)
+    .join('\n');
 
 const iniClaude = isian => /^https:\/\/claude\.(ai|com)\//.test(isian.redirect_uri);
 const iniPerangkat = isian => isian.redirect_uri.startsWith('http://');
 
 /** Namanya ditulis aplikasinya sendiri, jadi alamat tujuannya selalu ikut ditampilkan. */
 function peminta({ klien, isian, situs }) {
-  const dari = `<p>Diminta oleh <b>${h(klien.nama)}</b>, alamatnya <b>${h(situs)}</b>.</p>`;
+  const dari = `<p>Diminta oleh <b>${amankan(klien.nama)}</b>, alamatnya <b>${amankan(situs)}</b>.</p>`;
   if (iniClaude(isian)) return dari;
-  if (iniPerangkat(isian)) return dari + `\n<p class="awas">Permintaan ini datang dari program di perangkat ini. Lanjutkan hanya kalau <b>kamu sendiri yang baru saja memulainya</b>.</p>`;
-  return dari + `\n<p class="awas">Ini <b>bukan alamat resmi Claude</b>. Lanjutkan hanya kalau kamu kenal ${h(situs)} dan kamu sendiri yang memulainya.</p>`;
+  if (iniPerangkat(isian))
+    return (
+      dari +
+      `\n<p class="awas">Permintaan ini datang dari program di perangkat ini. Lanjutkan hanya kalau <b>kamu sendiri yang baru saja memulainya</b>.</p>`
+    );
+  return (
+    dari +
+    `\n<p class="awas">Ini <b>bukan alamat resmi Claude</b>. Lanjutkan hanya kalau kamu kenal ${amankan(situs)} dan kamu sendiri yang memulainya.</p>`
+  );
 }
 
 export function halamanMasuk(minta) {
   const { klien, isian, galat, email, status } = minta;
-  return halaman('Masuk ke Urus Diri', `<h1>Masuk dulu untuk menyambungkan</h1>
+  return halaman(
+    'Masuk ke Urus Diri',
+    `<h1>Masuk dulu untuk menyambungkan</h1>
 ${peminta(minta)}
-<p>Pakai akun Urus Diri kamu. Kata sandinya tidak diberikan ke ${h(klien.nama)}.</p>
+<p>Pakai akun Urus Diri kamu. Kata sandinya tidak diberikan ke ${amankan(klien.nama)}.</p>
 <form method="post" action="/api/oauth/izin">
 ${tersembunyi(isian)}
-${galat ? `<p class="galat" role="alert">${h(galat)}</p>` : ''}
-<label>Email<input type="email" name="email" value="${h(email)}" autocomplete="username" autocapitalize="off" required></label>
+${galat ? `<p class="galat" role="alert">${amankan(galat)}</p>` : ''}
+<label>Email<input type="email" name="email" value="${amankan(email)}" autocomplete="username" autocapitalize="off" required></label>
 <label>Kata sandi<input type="password" name="sandi" autocomplete="current-password" required></label>
 <button class="utama" name="aksi" value="masuk">Masuk</button>
 <button class="garis" name="aksi" value="tolak" formnovalidate>Batal</button>
 </form>
-<p class="kecil">Belum punya akun? Buat dulu di aplikasi Urus Diri, lalu ulangi menyambungkan.</p>`, { status });
+<p class="kecil">Belum punya akun? Buat dulu di aplikasi Urus Diri, lalu ulangi menyambungkan.</p>`,
+    { status },
+  );
 }
 
 export function halamanIzin(minta) {
-  const { klien, isian, akun, tanda, ganti } = minta, nama = h(klien.nama);
+  const { klien, isian, akun, tanda, ganti } = minta;
+  const nama = amankan(klien.nama);
   const perusahaan = iniClaude(isian) ? 'Anthropic, perusahaan pembuat Claude' : `perusahaan AI yang dipakai ${nama}`;
-  return halaman(`Sambungkan ${klien.nama}?`, `<h1>Sambungkan ${nama} ke catatanmu?</h1>
+  return halaman(
+    `Sambungkan ${klien.nama}?`,
+    `<h1>Sambungkan ${nama} ke catatanmu?</h1>
 ${peminta(minta)}
-<p>Akunmu: <b>${h(akun.email)}</b>. <a href="${h(ganti)}">Ganti akun</a></p>
+<p>Akunmu: <b>${amankan(akun.email)}</b>. <a href="${amankan(ganti)}">Ganti akun</a></p>
 <section>
 <h2>Yang boleh</h2>
 <ul>
@@ -124,20 +141,31 @@ ${akun.hari ? '' : '<li>Membaca cerita harian, tugas, dan rutin</li>'}
 <p class="awas">Catatan yang dibaca <b>terkirim ke ${perusahaan}</b>. Di sana berlaku aturan mereka.</p>
 <form method="post" action="/api/oauth/izin">
 ${tersembunyi(isian)}
-<input type="hidden" name="tanda" value="${h(tanda)}">
+<input type="hidden" name="tanda" value="${amankan(tanda)}">
 <div class="tombol">
 <button class="utama" name="aksi" value="izinkan">Izinkan</button>
 <button class="garis" name="aksi" value="tolak">Tolak</button>
 </div>
 </form>
-<p class="kecil">Bisa diputus kapan saja di Urus Diri, Pengaturan, “Sambungkan ke Claude”.</p>`);
+<p class="kecil">Bisa diputus kapan saja di Urus Diri, Pengaturan, “Sambungkan ke Claude”.</p>`,
+  );
 }
 
 /** Pindah lewat halaman, bukan jawaban 302, karena form-action 'self' juga memblokir pengalihan ke situs lain. */
-export const halamanPindah = (ke, pesan, tombol, kue) => halaman('Urus Diri', `<h1>${h(pesan)}</h1>
+export const halamanPindah = (ke, pesan, tombol, kue) =>
+  halaman(
+    'Urus Diri',
+    `<h1>${amankan(pesan)}</h1>
 <p>Kalau tidak pindah sendiri, ketuk tombol ini.</p>
-<a class="utama" href="${h(ke)}">${h(tombol)}</a>`, { pindah: ke, kue });
+<a class="utama" href="${amankan(ke)}">${amankan(tombol)}</a>`,
+    { pindah: ke, kue },
+  );
 
-export const halamanGalat = (status, pesan) => halaman('Tidak bisa disambungkan', `<h1>Tidak bisa disambungkan</h1>
-<p role="alert">${h(pesan)}</p>
-<p class="kecil">Tidak ada izin yang diberikan. Halaman ini boleh ditutup.</p>`, { status });
+export const halamanGalat = (status, pesan) =>
+  halaman(
+    'Tidak bisa disambungkan',
+    `<h1>Tidak bisa disambungkan</h1>
+<p role="alert">${amankan(pesan)}</p>
+<p class="kecil">Tidak ada izin yang diberikan. Halaman ini boleh ditutup.</p>`,
+    { status },
+  );

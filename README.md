@@ -109,6 +109,16 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 | `public/js/corat.js`, `gelembung.js` | Layar corat-coret (`#/corat/…`), dan data gelembungnya: mencocokkan dengan `teks`, menggabungkan |
 | `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini, Diary, halaman masuk, pengaturan, impor |
 
+## Format kode
+
+Satu perintah per baris, lebar paling banyak sekitar 120 huruf. JavaScript dan CSS memakai Prettier dengan aturan di `.prettierrc.json`:
+
+```
+npx prettier@3 --write "public/**/*.{js,css}" "src/*.js" "skrip/*.mjs" "test/*.mjs"
+```
+
+Kotlin memakai ktfmt (`--kotlinlang-style`), Python memakai `ruff format --line-length 120` dengan kutip tunggal.
+
 ## Tes
 
 ```

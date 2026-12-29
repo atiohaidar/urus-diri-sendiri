@@ -6,8 +6,17 @@ import { el, dialog } from './ui.js';
 const MAKS_TAG = 40;
 
 /** 'Resep  Ibu' dan '#resep ibu' adalah tag yang sama. Mengembalikan '' kalau tidak ada isinya. */
-export const rapikanTag = s => s.replace(/[\p{C}\s]+/gu, ' ').replace(/^[#\s]+/, '').toLowerCase().slice(0, MAKS_TAG).trim();
-export const tagDari = isi => Object.keys(isi?.tag || {}).map(k => k.slice(1)).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+export const rapikanTag = s =>
+  s
+    .replace(/[\p{C}\s]+/gu, ' ')
+    .replace(/^[#\s]+/, '')
+    .toLowerCase()
+    .slice(0, MAKS_TAG)
+    .trim();
+export const tagDari = isi =>
+  Object.keys(isi?.tag || {})
+    .map(k => k.slice(1))
+    .sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
 export const punyaTag = (isi, tag) => !!isi?.tag?.['#' + tag];
 
 /** Semua tag yang dipakai, di luar Sampah: nama -> ID catatannya. */
@@ -43,32 +52,58 @@ export async function gantiTag(lama, baru) {
 /** Lembar kecil untuk memasang tag di satu catatan. `lain` adalah tag yang belum dipakai catatan mana pun. */
 export function pilihTag(id, judul, lain = []) {
   const wadah = el('div', { class: 'tag-pilihan' });
-  const i = el('input', { type: 'text', maxlength: String(MAKS_TAG), autocomplete: 'off', autocapitalize: 'none', placeholder: 'Tag baru', 'aria-label': 'Tag baru' });
+  const isianTag = el('input', {
+    type: 'text',
+    maxlength: String(MAKS_TAG),
+    autocomplete: 'off',
+    autocapitalize: 'none',
+    placeholder: 'Tag baru',
+    'aria-label': 'Tag baru',
+  });
   const gambar = () => {
     const isi = semua.get(id)?.isi;
     const nama = [...new Set([...semuaTag().keys(), ...lain, ...tagDari(isi)])];
-    wadah.replaceChildren(...nama.map(t => el('button', {
-      type: 'button',
-      class: 'tag-chip',
-      'aria-pressed': String(punyaTag(isi, t)),
-      onclick: async () => {
-        await pasangTag(id, t, !punyaTag(semua.get(id)?.isi, t));
-        gambar();
-      },
-    }, '#' + t)));
+    wadah.replaceChildren(
+      ...nama.map(t =>
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'tag-chip',
+            'aria-pressed': String(punyaTag(isi, t)),
+            onclick: async () => {
+              await pasangTag(id, t, !punyaTag(semua.get(id)?.isi, t));
+              gambar();
+            },
+          },
+          '#' + t,
+        ),
+      ),
+    );
   };
   const kirim = async e => {
     e.preventDefault();
-    const t = rapikanTag(i.value);
+    const t = rapikanTag(isianTag.value);
     if (!t) return;
-    i.value = '';
+    isianTag.value = '';
     await pasangTag(id, t);
     gambar();
   };
-  const d = dialog('lembaran', el('div', { class: 'aturan' },
-    el('header', {}, el('h1', {}, 'Tag'), el('button', { type: 'button', class: 'polos', onclick: () => d.close() }, 'Selesai')),
-    el('p', {}, `Untuk “${judul}”. Satu catatan boleh punya banyak tag.`),
-    wadah,
-    el('form', { class: 'tag-baru', onsubmit: kirim }, i, el('button', { class: 'garis' }, 'Tambah'))));
+  const d = dialog(
+    'lembaran',
+    el(
+      'div',
+      { class: 'aturan' },
+      el(
+        'header',
+        {},
+        el('h1', {}, 'Tag'),
+        el('button', { type: 'button', class: 'polos', onclick: () => d.close() }, 'Selesai'),
+      ),
+      el('p', {}, `Untuk “${judul}”. Satu catatan boleh punya banyak tag.`),
+      wadah,
+      el('form', { class: 'tag-baru', onsubmit: kirim }, isianTag, el('button', { class: 'garis' }, 'Tambah')),
+    ),
+  );
   gambar();
 }

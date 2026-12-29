@@ -4,12 +4,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Kota untuk menghitung Maghrib tanpa izin lokasi. Selisih 25 km timur-barat hanya sekitar satu menit.
- * Angka ketiga adalah ketinggian untuk kota di dataran tinggi: dari tempat tinggi matahari terbenam lebih lambat, dan jadwal Kemenag menghitungnya.
+ * Kota untuk menghitung Maghrib tanpa izin lokasi. Selisih 25 km timur-barat hanya sekitar satu
+ * menit. Angka ketiga adalah ketinggian untuk kota di dataran tinggi: dari tempat tinggi matahari
+ * terbenam lebih lambat, dan jadwal Kemenag menghitungnya.
  */
 class Kota(val nama: String, val lintang: Double, val bujur: Double, val tinggi: Int = 0) {
     companion object {
-        private const val DAFTAR = """
+        private const val DAFTAR =
+            """
 Aceh: Banda Aceh 5.55 95.32; Lhokseumawe 5.18 97.15; Langsa 4.47 97.97; Meulaboh 4.14 96.13; Takengon 4.63 96.84 1200m; Sabang 5.89 95.32
 Sumatera Utara: Medan 3.59 98.67; Binjai 3.60 98.49; Pematangsiantar 2.96 99.06 400m; Rantauprapat 2.10 99.83; Sibolga 1.74 98.78; Padangsidimpuan 1.38 99.27 280m; Gunungsitoli 1.29 97.61
 Sumatera Barat: Padang -0.95 100.35; Bukittinggi -0.31 100.37 930m; Payakumbuh -0.22 100.63 510m; Solok -0.79 100.66 390m
@@ -52,14 +54,31 @@ Papua Selatan: Merauke -8.49 140.40"""
         /** Provinsi ke kota-kotanya. Baru diurai saat dibutuhkan. */
         val semua: List<Pair<String, List<Kota>>> by lazy {
             DAFTAR.trim().lines().map { b ->
-                b.substringBefore(": ") to b.substringAfter(": ").split("; ").map { k -> k.split(" ").let { s ->
-                    val tinggi = s.last().removeSuffix("m").takeIf { it != s.last() }?.toInt()
-                    val x = if (tinggi != null) s.dropLast(1) else s
-                    Kota(x.dropLast(2).joinToString(" "), x[x.size - 2].toDouble(), x.last().toDouble(), tinggi ?: 0)
-                } }
+                b.substringBefore(": ") to
+                    b.substringAfter(": ").split("; ").map { k ->
+                        k.split(" ").let { s ->
+                            val tinggi =
+                                s.last().removeSuffix("m").takeIf { it != s.last() }?.toInt()
+                            val x = if (tinggi != null) s.dropLast(1) else s
+                            Kota(
+                                x.dropLast(2).joinToString(" "),
+                                x[x.size - 2].toDouble(),
+                                x.last().toDouble(),
+                                tinggi ?: 0,
+                            )
+                        }
+                    }
             }
         }
-        fun cari(nama: String?): Kota? = nama?.let { n -> semua.firstNotNullOfOrNull { (_, k) -> k.find { it.nama == n } } }
-        fun json() = JSONArray(semua.map { (p, k) -> JSONObject().put("provinsi", p).put("kota", JSONArray(k.map { it.nama })) })
+
+        fun cari(nama: String?): Kota? =
+            nama?.let { n -> semua.firstNotNullOfOrNull { (_, k) -> k.find { it.nama == n } } }
+
+        fun json() =
+            JSONArray(
+                semua.map { (p, k) ->
+                    JSONObject().put("provinsi", p).put("kota", JSONArray(k.map { it.nama }))
+                }
+            )
     }
 }

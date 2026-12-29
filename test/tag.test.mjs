@@ -12,7 +12,11 @@ test('tag dari dua perangkat digabung satu per satu', () => {
   assert.deepEqual(tag(gabungIsi(isi('kerja'), isi(), isi('kerja', 'resep'))), ['#resep']);
 });
 test('nama tag yang mirip bawaan JavaScript tetap aman', () => {
-  assert.deepEqual(tag(gabungIsi(isi(), isi('constructor', '__proto__'), isi('12'))), ['#12', '#__proto__', '#constructor']);
+  assert.deepEqual(tag(gabungIsi(isi(), isi('constructor', '__proto__'), isi('12'))), [
+    '#12',
+    '#__proto__',
+    '#constructor',
+  ]);
 });
 test('memasang tag tidak mengganggu tulisan yang sedang diubah di tempat lain', () => {
   const r = gabungIsi({ teks: 'a' }, isi('kerja'), { teks: 'a baru' });
@@ -21,20 +25,28 @@ test('memasang tag tidak mengganggu tulisan yang sedang diubah di tempat lain', 
 });
 
 const buat = () => {
-  const simpul = [], garis = [];
+  const simpul = [];
+  const garis = [];
   for (let t = 0; t < 8; t++) simpul.push({ id: '#' + t, w: 80, h: 34 });
-  for (let c = 0; c < 220; c++) { simpul.push({ id: 'c' + c, w: 90 + c % 90, h: 34 }); if (c < 190) garis.push(['c' + c, '#' + c % 8]); }
+  for (let c = 0; c < 220; c++) {
+    simpul.push({ id: 'c' + c, w: 90 + (c % 90), h: 34 });
+    if (c < 190) garis.push(['c' + c, '#' + (c % 8)]);
+  }
   return [simpul, garis];
 };
 test('peta besar tertata tanpa bertumpuk, selalu sama, dan cukup cepat', () => {
-  const [a, g] = buat(), [b] = buat(), mulai = performance.now();
-  tata(a, g, .6);
+  const [a, g] = buat();
+  const [b] = buat();
+  const mulai = performance.now();
+  tata(a, g, 0.6);
   assert.ok(performance.now() - mulai < 3000);
-  tata(b, g, .6);
+  tata(b, g, 0.6);
   assert.deepEqual(a, b);
   assert.ok(a.every(s => Number.isFinite(s.x) && Number.isFinite(s.y)));
   let tumpuk = 0;
-  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (Math.abs(a[i].x - a[j].x) < (a[i].w + a[j].w) / 2 - 1 && Math.abs(a[i].y - a[j].y) < 33) tumpuk++;
+  for (let i = 0; i < a.length; i++)
+    for (let j = i + 1; j < a.length; j++)
+      if (Math.abs(a[i].x - a[j].x) < (a[i].w + a[j].w) / 2 - 1 && Math.abs(a[i].y - a[j].y) < 33) tumpuk++;
   assert.equal(tumpuk, 0);
 });
 test('peta kosong dan satu simpul tidak bermasalah', () => {
