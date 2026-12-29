@@ -79,7 +79,7 @@ export function bukaSambung() {
   const guna = el(
     'p',
     {},
-    'Dari obrolan di Claude, kamu bisa mencari dan membaca catatanmu, atau minta disimpan jadi catatan baru. Memakai langganan Claude yang sudah kamu punya.',
+    'Dari obrolan di Claude, kamu bisa mencari dan membaca catatanmu, atau minta disimpan jadi catatan atau tugas baru. Memakai langganan Claude yang sudah kamu punya.',
   );
 
   if (!simpanan.meta.akun || status.kode === 'masuk') {

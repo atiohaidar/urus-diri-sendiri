@@ -169,7 +169,7 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
             x in t
             for x in [
                 '127.0.0.1',
-                'Menambah catatan baru',
+                'Menambah catatan dan tugas baru',
                 'Mengubah atau menghapus catatan',
                 'terkirim ke',
                 'program di perangkat ini',
@@ -239,6 +239,31 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     sinkron(laptop, hp)
     cek('disunting di laptop, sampai di HP', isi(hp)[i]['teks'].endswith('beli santan dan cabai'), isi(hp)[i])
     cek('AI membaca suntingan terbaru', 'dan cabai' in alat_ai(A, 'baca_catatan', id=i)[1])
+
+    # tugas dengan jam dan pengingat, untuk hari ini supaya langsung tampil di Hari ini
+    kini = hp.evaluate("import('/js/tanggal.js').then(m=>m.tgl())")
+    s, t = alat_ai(A, 'tambah_tugas', tugas='Bayar listrik', tanggal=kini, jam='23:50', pengingat='alarm')
+    cek('tugas tersimpan dan harinya disebut lengkap', 'Bayar listrik' in t and 'pukul 23:50' in t, t)
+    alat_ai(A, 'tambah_tugas', tugas='Beli galon', tanggal=kini)
+    sinkron(hp, laptop)
+    for g, nama in ((hp, 'HP'), (laptop, 'laptop')):
+        g.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close()); location.hash='#/hari'")
+        g.wait_for_selector('#h-tugas li')
+        teks = g.inner_text('#h-tugas')
+        cek(f'tugas tampil di Hari ini, {nama}', all(x in teks for x in ('Bayar listrik', '23:50', 'Beli galon')), teks)
+    if FOTO:
+        hp.screenshot(path=f'{FOTO}/tugas.png')
+    hp.get_by_role('button', name='Ubah tugas Bayar listrik').click()
+    cek('jamnya terisi di dialog ubah', hp.locator('dialog.tanya input[type=time]').input_value() == '23:50')
+    hp.locator('dialog.tanya input[type=time]').fill('23:55')
+    tombol(hp, 'Simpan').click()
+    sinkron(hp, laptop)
+    listrik = [x for x in isi(laptop).values() if x.get('teks') == 'Bayar listrik']
+    cek(
+        'diubah di HP, pilihan alarmnya tetap',
+        len(listrik) == 1 and listrik[0]['jam'] == '23:55' and listrik[0]['ingat'] == 'alarm',
+        listrik,
+    )
 
     # sakelar dan putuskan
     buka_atur(hp)

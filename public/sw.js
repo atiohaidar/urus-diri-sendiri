@@ -1,6 +1,6 @@
 // Menyimpan kerangka aplikasi supaya terbuka seketika, juga tanpa internet.
 // VERSI dan BERKAS diisi oleh `npm run versi`; jangan diubah manual.
-const VERSI = '2f4222a35b';
+const VERSI = '9737d2fe3c';
 // prettier-ignore
 const BERKAS = ["/gaya.css","/ikon-192.png","/ikon-512.png","/","/js/ai-atur.js","/js/ai-data.js","/js/ai-kerja.js","/js/ai.js","/js/android.js","/js/atur.js","/js/cari.js","/js/catatan.js","/js/cerita.js","/js/corat.js","/js/editor.js","/js/gabung.js","/js/gelembung.js","/js/hari.js","/js/impor.js","/js/kunci.js","/js/masuk.js","/js/naskah.js","/js/peta.js","/js/rapikan.js","/js/riwayat.js","/js/sambung.js","/js/simpan.js","/js/sinkron.js","/js/suara.js","/js/tag.js","/js/tanggal.js","/js/tanya.js","/js/tata.js","/js/teks.js","/js/tema.js","/js/ui.js","/js/utama.js","/manifest.webmanifest"];
 const NAMA = 'urus-diri-' + VERSI;

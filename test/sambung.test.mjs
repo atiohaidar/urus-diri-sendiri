@@ -607,6 +607,60 @@ test('catatan baru lewat aturan revisi yang sama, dan permintaan terulang tidak 
 });
 
 // ---------- protokol ----------
+test('tugas baru: bentuknya sama dengan buatan aplikasi, tidak menggandakan, dan tidak ikut membuka bacaan', async () => {
+  const a = await akunBaru();
+  const { sampai } = await a.tarik();
+  const t = (await sambungkan(a)).access_token;
+  const hari = n => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+  const besok = hari(1);
+  const minta = { tugas: ' Bayar\nlistrik ', tanggal: besok, jam: '09:00' };
+  const { teks, galat } = await alat(t, 'tambah_tugas', minta);
+  assert.equal(galat, false);
+  assert.match(teks, /"Bayar listrik", \S+, \d+ \S+ \d{4} pukul 09:00.*membuka Urus Diri di HP/);
+  await alat(t, 'tambah_tugas', minta);
+  let { data } = await a.tarik(sampai);
+  assert.equal(data.length, 1);
+  const [r] = data;
+  const { dibuat, ...isi } = JSON.parse(r.isi);
+  assert.match(r.id, /^t\w+$/);
+  assert.deepEqual([r.jenis, r.rev, r.hapus, typeof dibuat], ['tugas', 1, 0, 'number']);
+  assert.deepEqual(isi, { teks: 'Bayar listrik', tanggal: besok, selesai: null, jam: '09:00', ingat: 'notif' });
+
+  // Sesudah dicentang, permintaan yang sama jadi tugas baru dan yang lama tetap selesai.
+  await a.tulis(r.id, 'tugas', { dibuat, ...isi, selesai: besok }, 1);
+  await alat(t, 'tambah_tugas', minta);
+  ({ data } = await a.tarik(sampai));
+  assert.deepEqual(data.map(x => JSON.parse(x.isi).selesai).sort(), [besok, null].sort());
+
+  const tanpaJam = await alat(t, 'tambah_tugas', { tugas: 'Beli galon', tanggal: besok });
+  assert.match(tanpaJam.teks, /Tanpa pengingat/);
+  const galon = (await a.tarik(sampai)).data.map(x => JSON.parse(x.isi)).find(x => x.teks === 'Beli galon');
+  assert.equal('jam' in galon || 'ingat' in galon, false);
+
+  // Menambah boleh, membaca tetap menunggu sakelar.
+  assert.equal((await alat(t, 'lihat_terbaru', { jenis: 'tugas' })).galat, true);
+  assert.equal((await alat(t, 'baca_catatan', { id: r.id })).galat, true);
+
+  const sebelum = (await a.tarik()).data.length;
+  for (const salah of [
+    { tugas: ' ', tanggal: besok },
+    { tugas: 'x' },
+    { tugas: 'x', tanggal: '2027-02-30' },
+    { tugas: 'x', tanggal: 'besok' },
+    { tugas: 'x', tanggal: hari(-3) },
+    { tugas: 'x', tanggal: hari(3000) },
+    { tugas: 'x', tanggal: besok, jam: '9:00' },
+    { tugas: 'x', tanggal: besok, jam: '24:00' },
+    { tugas: 'x', tanggal: besok, jam: '' },
+    { tugas: 'x', tanggal: besok, pengingat: 'alarm' },
+    { tugas: 'x', tanggal: besok, jam: '09:00', pengingat: 'sirene' },
+    { tugas: 'x', tanggal: besok, selesai: besok },
+    { tugas: 'x'.repeat(501), tanggal: besok },
+  ])
+    assert.equal((await alat(t, 'tambah_tugas', salah)).galat, true, JSON.stringify(salah));
+  assert.equal((await a.tarik()).data.length, sebelum);
+});
+
 test('protokol lama: initialize, pemberitahuan, dan metode yang tidak ada', async () => {
   const t = (await sambungkan(await akunBaru())).access_token;
   const auth = { authorization: 'Bearer ' + t };
@@ -635,6 +689,7 @@ test('protokol lama: initialize, pemberitahuan, dan metode yang tidak ada', asyn
       ['baca_catatan', true],
       ['lihat_terbaru', true],
       ['tambah_catatan', false],
+      ['tambah_tugas', false],
     ],
   );
 });

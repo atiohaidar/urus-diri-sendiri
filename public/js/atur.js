@@ -344,7 +344,11 @@ export function bukaAturan() {
         'section',
         {},
         el('h2', {}, 'Sambungkan ke Claude'),
-        el('p', {}, 'Pakai catatanmu dari aplikasi Claude: mencari, membaca, dan menambah catatan baru. Tidak wajib.'),
+        el(
+          'p',
+          {},
+          'Pakai catatanmu dari aplikasi Claude: mencari, membaca, serta menambah catatan dan tugas baru. Tidak wajib.',
+        ),
         el('button', { type: 'button', class: 'garis', id: 'atur-sambung', onclick: bukaSambung }, 'Atur sambungan'),
       ),
       el(

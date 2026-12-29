@@ -61,12 +61,12 @@ Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu
 
 ### Sambungkan ke Claude
 
-Claude bisa mencari, membaca, dan menambah catatan langsung dari obrolannya, memakai langganan Claude yang sudah ada. Butuh akun Urus Diri dan catatan yang sudah tersinkron.
+Claude bisa mencari, membaca, serta menambah catatan dan tugas langsung dari obrolannya, memakai langganan Claude yang sudah ada. Butuh akun Urus Diri dan catatan yang sudah tersinkron.
 
 1. Di Urus Diri, buka Pengaturan → Sambungkan ke Claude, lalu ketuk **Salin alamat**. Alamatnya `https://urus-diri-sendiri.pages.dev/api/mcp`.
 2. Di [claude.ai](https://claude.ai) lewat browser, buka halaman Connectors, pilih **Add**, lalu **Add custom connector**. Tempel alamatnya, simpan, lalu pilih **Connect**.
 3. Halaman Urus Diri terbuka. Masuk dengan akunmu, baca izinnya, lalu ketuk **Izinkan**.
-4. Coba di obrolan: "Cari catatanku tentang rendang" atau "Simpan ini jadi catatan di Urus Diri".
+4. Coba di obrolan: "Cari catatanku tentang rendang" "Simpan ini jadi catatan di Urus Diri", atau "Ingatkan aku bayar listrik besok jam 9".
 
 Sesudah itu Claude di HP juga bisa memakainya. Paket gratis Claude hanya boleh punya satu custom connector. Di paket Team dan Enterprise, pemilik organisasinya yang menambahkan lebih dulu. Di Claude Code:
 
@@ -76,9 +76,10 @@ claude mcp add --transport http urus-diri https://urus-diri-sendiri.pages.dev/ap
 
 Lalu ketik `/mcp` di dalamnya untuk masuk dan memberi izin.
 
-- **Yang boleh:** mencari, membaca, dan menambah catatan baru. Tidak ada alat untuk mengubah atau menghapus.
+- **Yang boleh:** mencari, membaca, serta menambah catatan dan tugas baru. Tidak ada alat untuk mengubah atau menghapus.
 - **Yang tidak pernah keluar:** catatan terkunci (termasuk judul dan keberadaannya), isi Sampah, foto, serta yang ditandai "Jangan dibaca AI". Aturannya satu dengan AI di dalam aplikasi, `boleh()` di `public/js/ai-data.js`, tapi dijalankan di server.
 - **Cerita harian, tugas, dan rutin** mati sampai dinyalakan di layar yang sama. Sakelarnya disimpan di akun dan berlaku untuk semua sambungan.
+- **Tugas baru** bisa diberi tanggal, jam, dan pengingat, juga saat sakelar di atas mati, karena menambah tidak ikut membaca. HP mengambil tugas baru sendiri kira-kira tiap empat jam, jadi pengingat yang waktunya dekat baru pasti berbunyi kalau Urus Diri dibuka dulu di HP.
 - **Isi yang dibaca terkirim ke Anthropic**, atau ke perusahaan lain yang membuat aplikasi AI-nya.
 - **Yang dibaca adalah salinan di server.** Kunci atau tanda yang dipasang selagi offline baru berlaku sesudah tersinkron. Yang sudah telanjur dibaca Claude tetap ada di obrolannya.
 - **Memutus** lewat tombol Putuskan di layar yang sama, langsung berlaku. Mengganti atau memulihkan kata sandi juga memutus semuanya.
