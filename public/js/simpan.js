@@ -10,6 +10,9 @@ export const meta = { akun: null, sampai: 0, titip: 0 };
 
 const pendengar = new Set();
 export const saatUbah = f => { pendengar.add(f); return () => pendengar.delete(f); };
+/** Setelan yang hanya ada di perangkat ini. Tidak ikut sinkron maupun cadangan, dan terhapus saat keluar akun. */
+export const bacaMeta = k => transaksi(['meta'], 'readonly', (m, balas) => { m.get(k).onsuccess = e => balas(e.target.result); });
+export const tulisMeta = (k, v) => transaksi(['meta'], 'readwrite', m => { if (v === undefined) m.delete(k); else m.put(v, k); });
 const siarkan = (ids, asal) => pendengar.forEach(f => f(ids, asal));
 
 const kanal = 'BroadcastChannel' in self ? new BroadcastChannel('urus-diri') : null;
@@ -278,6 +281,7 @@ export async function kosongkan() {
       const d = e.target.result;
       if (!d) return;
       d.rekaman.forEach(r => rek.put(r)); d.foto.forEach(f => foto.put(f)); d.versi.forEach(v => ver.put(v));
+      if (d.ai) m.put(d.ai, 'ai');
       titip.clear();
     };
   });
@@ -293,8 +297,10 @@ export const jumlahTulisan = () => [...semua.values()].filter(({ id, jenis, isi 
 /** Pisahkan semua tulisan tanpa akun, supaya tidak ikut ke akun yang akan masuk. Kembali sendiri setelah akun itu keluar. */
 export async function titipkan() {
   const jumlah = jumlahTulisan();
-  await transaksi(['rekaman', 'foto', 'versi', 'titipan'], 'readwrite', (rek, foto, ver, titip) => {
+  await transaksi(['rekaman', 'foto', 'versi', 'titipan', 'meta'], 'readwrite', (rek, foto, ver, titip, m) => {
     const d = { jumlah }, ambil = { rekaman: rek, foto, versi: ver };
+    // Kunci AI milik orang yang menulis tanpa akun, jadi ikut disisihkan. Dibaca lebih dulu daripada yang lain.
+    m.get('ai').onsuccess = e => { if (e.target.result) d.ai = e.target.result; m.delete('ai'); };
     for (const [nama, toko] of Object.entries(ambil)) toko.getAll().onsuccess = e => {
       d[nama] = e.target.result; toko.clear();
       if (d.rekaman && d.foto && d.versi) titip.put(d, 'data');
@@ -311,6 +317,7 @@ export async function bawaTitipan() {
   if (!d) return;
   for (const f of d.foto) await transaksi(['foto'], 'readwrite', t => { t.put({ ...f, kotor: 1 }); });
   for (const r of d.rekaman) if (r.isi && !r.hapus && !(r.id === 'c-selamat-datang' && r.isi.dibuat === r.isi.diubah)) await tulis(r.id, r.jenis, r.isi, null);
+  if (d.ai && !await bacaMeta('ai')) await tulisMeta('ai', d.ai);
   await transaksi(['titipan'], 'readwrite', t => { t.clear(); });
   meta.titip = 0;
 }
@@ -320,7 +327,7 @@ export async function satukanFolder() {
   for (const baru of f.filter(r => !r.rev)) {
     const ada = f.find(r => r.rev && nama(r) === nama(baru));
     if (!ada) continue;
-    for (const c of [...semua.values()]) if (c.isi.folder === baru.id) await tulis(c.id, c.jenis, { ...c.isi, folder: ada.id });
+    for (const c of [...semua.values()]) if (c.isi.folder === baru.id) await tulis(c.id, c.jenis, { ...c.isi, folder: ada.id, ...(baru.isi.tanpaAi && { tanpaAi: 1 }) });
     await hapus([baru.id]);
   }
 }

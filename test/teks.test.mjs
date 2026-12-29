@@ -14,6 +14,6 @@ test('tulis lalu baca kembali sama persis', () => {
   }
 });
 test('teks luar dikenali', () => {
-  assert.equal(dariPolos('• susu\n[x] roti\n☐ telur\n2) dua\n## Bab\n5 * 3\n**penting** ya'), '- susu\n- [x] roti\n- [ ] telur\n1. dua\n# Bab\n5 \\* 3\n**penting** ya');
+  assert.equal(dariPolos('• susu\n[x] roti\n☐ telur\n2) dua\n## Bab\n5 * 3\n**penting** ya\n[ ] beli **tiket**'), '- susu\n- [x] roti\n- [ ] telur\n1. dua\n# Bab\n5 \\* 3\n**penting** ya\n- [ ] beli **tiket**');
 });
 test('disalin sebagai teks biasa', () => assert.equal(keluarkan('Judul\n- [x] a\n- **b**'), 'Judul\n[x] a\n• b'));

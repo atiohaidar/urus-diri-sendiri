@@ -70,7 +70,33 @@ export function gabungTeks(dasar, kita, sana) {
   if (kita === dasar || kita === sana) return sana;
   if (sana === dasar) return kita;
   const baris = s => s ? s.split('\n') : [];
-  return gabungDeret(baris(dasar), baris(kita), baris(sana), gabungPotongan).join('\n');
+  let d = baris(dasar), a = baris(kita), b = baris(sana), u;
+  // Baris yang dipindah terlihat seperti dihapus lalu ditulis baru, dan bisa jadi dobel. Samakan dulu urutannya.
+  if ((u = ikutUrutan(d, a, b))) [d, b] = u; else if ((u = ikutUrutan(d, b, a))) [d, a] = u;
+  return gabungDeret(d, a, b, gabungPotongan).join('\n');
+}
+
+/** Pasangkan baris lama dengan bentuk barunya walau urutannya berubah: indeks lama -> indeks baru. */
+function pasanganBebas(d, x) {
+  const hasil = new Array(d.length).fill(-1), ada = new Map(), dipakai = new Set(), kunci = s => kataBaris(s).join(' ');
+  x.forEach((s, j) => { const k = kunci(s); if (k) ada.has(k) ? ada.get(k).push(j) : ada.set(k, [j]); });
+  d.forEach((s, i) => { const j = ada.get(kunci(s))?.shift(); if (j !== undefined) { hasil[i] = j; dipakai.add(j); } });
+  const sisaD = d.flatMap((s, i) => hasil[i] < 0 && s.trim() ? [i] : []), sisaX = x.flatMap((s, j) => !dipakai.has(j) && s.trim() ? [j] : []);
+  if (sisaD.length * sisaX.length > 40_000) return hasil;
+  for (const [, i, j] of sisaD.flatMap(i => sisaX.map(j => [mirip(d[i], x[j]), i, j])).filter(([n]) => n).sort((p, q) => q[0] - p[0])) if (hasil[i] < 0 && !dipakai.has(j)) { hasil[i] = j; dipakai.add(j); }
+  return hasil;
+}
+/** Kalau `a` memindahkan baris, kembalikan [d, b] dengan urutan yang sama seperti `a`. Baris tanpa pasangan ikut baris di atasnya. */
+function ikutUrutan(d, a, b) {
+  const pa = pasanganBebas(d, a), ada = pa.filter(j => j >= 0);
+  if (ada.every((j, i) => !i || j > ada[i - 1])) return null;
+  const kelompok = [{ j: -1, i: [] }];
+  pa.forEach((j, i) => { if (j >= 0) kelompok.push({ j, i: [i] }); else kelompok.at(-1).i.push(i); });
+  const urut = kelompok.sort((p, q) => p.j - q.j).flatMap(k => k.i), milik = new Map();
+  pasanganBebas(d, b).forEach((j, i) => { if (j >= 0) milik.set(j, i); });
+  const depan = [], ekor = new Map(); let kini = depan;
+  b.forEach((s, j) => { if (milik.has(j)) ekor.set(milik.get(j), kini = [s]); else kini.push(s); });
+  return [urut.map(i => d[i]), [...depan, ...urut.flatMap(i => ekor.get(i) || [])]];
 }
 
 const kataBaris = s => s.replace(/^\s*(?:- \[[ xX]?\]|-|\d+\.|#)\s/, '').match(/\S+/g) || [];

@@ -93,3 +93,15 @@ test('dikunci di satu perangkat selagi ditulis di perangkat lain: tetap terkunci
   const lepas = gabungIsi({ teks: 'A', kunci: k }, { teks: 'A\nb' }, { teks: 'A', kunci: k });
   assert.deepEqual(lepas, { teks: 'A\nb' });
 });
+
+test('baris dipindah di sini, disunting atau ditambah di sana: tidak dobel, tidak hilang', () => {
+  assert.equal(g('J\na satu\nb dua\nc tiga', 'J\nc tiga\nb dua\na satu', 'J\na satu X\nb dua\nY\nc tiga'), 'J\nc tiga\nb dua\nY\na satu X');
+  let s = 5; const r = n => (s = (s * 48271) % 2147483647) % n;
+  for (let i = 0; i < 4000; i++) {
+    let k = 0; const baru = () => 'k' + i + '_' + k++, d = ['Judul', ...Array.from({ length: 2 + r(8) }, () => r(9) ? baru() + ' ' + baru() : '')];
+    const sunting = x => { const y = [...x]; for (let n = r(4); n--;) if (r(2)) y.splice(1 + r(y.length), 0, baru()); else { const j = r(y.length); if (y[j]) y[j] += ' ' + baru(); } return y; };
+    let a = sunting(d); const b = sunting(d), isi = a.slice(1).filter(Boolean).map(x => '- ' + x); for (let n = isi.length; n > 1;) { const j = r(n--); [isi[j], isi[n]] = [isi[n], isi[j]]; } a = [a[0], ...isi];
+    const [p, q] = r(2) ? [a, b] : [b, a], h = g(d.join('\n'), p.join('\n'), q.join('\n')), n = new Map(); for (const w of h.match(/k\d+_\d+/g) || []) n.set(w, (n.get(w) || 0) + 1);
+    for (let j = 0; j < k; j++) assert.equal(n.get(`k${i}_${j}`), 1, JSON.stringify({ kata: `k${i}_${j}`, d, p, q, h: h.split('\n') }));
+  }
+});

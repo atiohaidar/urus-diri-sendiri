@@ -1,4 +1,5 @@
 // Pembantu kecil untuk layar.
+export { tgl, dariTgl, geser, fmt } from './tanggal.js';
 export const $ = (s, akar = document) => akar.querySelector(s);
 
 /** el('button', { class: 'x', onclick }, 'teks', simpul) — teks selalu dipasang sebagai teks, bukan HTML. */
@@ -20,12 +21,12 @@ export function ikon(nama, kelas = '') {
 }
 
 let hilang;
-export function kabar(teks, aksi, saat) {
+export function kabar(teks, aksi, saat, lama = aksi ? 7000 : 3500) {
   const k = $('#kabar');
   k.replaceChildren(teks, ...(aksi ? [el('button', { type: 'button', onclick: () => { k.hidden = true; saat(); } }, aksi)] : []));
   k.hidden = false;
   clearTimeout(hilang);
-  hilang = setTimeout(() => { k.hidden = true; }, aksi ? 7000 : 3500);
+  hilang = setTimeout(() => { k.hidden = true; }, lama);
 }
 
 /** Dialog yang tertutup oleh Esc, ketukan di luar, dan tombol kembali HP. */
@@ -72,12 +73,6 @@ export function isian(judul, awal, ya) {
     i.focus(); i.select();
   });
 }
-
-// ---------- tanggal (selalu waktu setempat, bukan UTC) ----------
-export const tgl = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const dariTgl = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-export const geser = (s, n) => { const d = dariTgl(s); d.setDate(d.getDate() + n); return tgl(d); };
-export const fmt = opsi => { const f = new Intl.DateTimeFormat('id-ID', opsi); return d => f.format(d); };
 
 // Pesan "wajib diisi" bawaan browser mengikuti bahasa browser, jadi bisa berbahasa Inggris.
 document.addEventListener('invalid', e => {

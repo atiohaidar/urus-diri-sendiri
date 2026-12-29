@@ -4,6 +4,7 @@ import { catatanBaru, simpanGambar, terakhir } from './catatan.js';
 import { status, saatStatus } from './sinkron.js';
 import { bukaRiwayat, gambarFoto, idFoto, terisi } from './riwayat.js';
 import { Naskah } from './naskah.js';
+import { terjadwal } from './tanggal.js';
 import { $, el, ikon, tgl, dariTgl, geser, fmt, dialog, tanya, kabar } from './ui.js';
 
 const panjang = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), tahun = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -19,8 +20,6 @@ let tandaiAlasan = () => {}, hari = tgl(), naskah = null, kolom = {}, terbuka = 
 const idHari = h => 'hari-' + h;
 const isiHari = h => semua.get(idHari(h))?.isi || {};
 const jenis = j => [...semua.values()].filter(r => r.jenis === j);
-
-const terjadwal = (isi, h) => h >= isi.mulai && !(isi.arsip && h >= isi.arsip) && (!isi.hari?.length || isi.hari.includes(dariTgl(h).getDay()));
 
 /** Berapa kali berturut-turut dijalankan. Hari ini yang belum dicentang tidak memutusnya. */
 function beruntun(r, h) {
