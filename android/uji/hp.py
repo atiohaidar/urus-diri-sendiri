@@ -14,7 +14,7 @@ def adb(*a, batas=240):
     r = subprocess.run([ADB, '-e', *a], capture_output=True, text=True, timeout=batas)
     return (r.stdout + r.stderr).strip()
 sh = lambda t, **o: adb('shell', t, **o)
-def adb_sql(q): subprocess.run(['npx', 'wrangler', 'd1', 'execute', 'DB', '--local', '--command', q], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'), capture_output=True, check=True)
+def adb_sql(q): subprocess.run([shutil.which('npx'), 'wrangler', 'd1', 'execute', 'DB', '--local', '--command', q], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'), capture_output=True, check=True)
 
 class Perantara:
     """Duduk di antara aplikasi dan server, supaya jaringan bisa dirusak: putus, hilang (sampai tapi jawabannya hilang), gantung."""
@@ -72,7 +72,7 @@ class HP:
     def js(self, teks, *a):
         self.no += 1; no = self.no
         if a: teks = f'({teks})(...{json.dumps(a)})'
-        self.ws.send(json.dumps({'id': no, 'method': 'Runtime.evaluate', 'params': {'expression': teks, 'awaitPromise': True, 'returnByValue': True}}))
+        self.ws.send(json.dumps({'id': no, 'method': 'Runtime.evaluate', 'params': {'expression': teks, 'awaitPromise': True, 'returnByValue': True, 'userGesture': True}}))
         while True:
             m = json.loads(self.ws.recv())
             if m.get('id') != no: continue
@@ -80,7 +80,7 @@ class HP:
             r = m['result']
             if 'exceptionDetails' in r: raise RuntimeError(r['exceptionDetails'].get('exception', {}).get('description') or r['exceptionDetails'])
             return r['result'].get('value')
-    def bunuh(self): sh(f'kill -9 $(pidof {PAKET})'); self.ws = None
+    def bunuh(self): sh(f'kill -9 $(pidof {PAKET})'); time.sleep(1.5); self.ws = None      # beri waktu Android mencatat matinya
     def tinggal(self): sh('input keyevent HOME')
     def pesawat(self, on): sh('cmd connectivity airplane-mode ' + ('enable' if on else 'disable'))
     def sinkron_latar(self, id=2): return sh(f'cmd jobscheduler run -f {PAKET} {id}')

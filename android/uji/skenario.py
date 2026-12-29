@@ -84,7 +84,7 @@ def terkunci_dan_foto():
     k = baru(); kunci = {'g': 'garam', 'p': 'periksa' + k}; hp.tulis('c' + k, 'catatan', {'teks': 'Rahasia', 'kunci': kunci, 'sandiIsi': k, 'dibuat': 1, 'diubah': 1})
     f = 'g' + k; hp.js("(f)=>import('/js/simpan.js').then(m=>m.simpanFoto(f,new Blob([new Uint8Array(5000).fill(7)],{type:'image/webp'}),true))", f)
     hp.beres(); sinkron(lap); cek('catatan terkunci utuh', isi(lap)['c' + k]['sandiIsi'] == k and isi(lap)['c' + k]['kunci'] == kunci)
-    n = lap.evaluate("f=>fetch('/api/foto/'+f,{headers:{'x-akun':0}}).then(()=>import('/js/sinkron.js')).then(m=>m.alamatFoto(f)).then(u=>fetch(u)).then(r=>r.arrayBuffer()).then(b=>b.byteLength).catch(e=>String(e))", f); cek('foto sampai utuh', n == 5000, n)
+    n = lap.evaluate("f=>fetch('/api/foto/'+f,{headers:{'x-akun':0}}).then(()=>import('/js/sinkron.js')).then(m=>m.alamatFoto(f)).then(()=>import('/js/simpan.js')).then(m=>m.bacaFoto(f)).then(b=>(b.blob||b).size).catch(e=>String(e))", f); cek('foto sampai utuh', n == 5000, n)
 @skenario
 def jam_hp_salah():
     k, e = baru(), baru(); tulis_hp(k); hp.beres(); sinkron(lap); asli = int(time.time()); sh('settings put global auto_time 0; date -s @%d' % (asli - 400 * 86400)); i = 'c' + k
@@ -104,6 +104,13 @@ def sesi_kedaluwarsa_lalu_masuk_lagi():
 @skenario
 def berhenti_sendiri():
     hp.beres(); hp.tinggal(); time.sleep(12); n = len(jalur.lewat); time.sleep(20); cek('tidak ada permintaan selagi ditinggal', len(jalur.lewat) == n, [x[1:] for x in jalur.lewat[n:]][:6]); hp.buka()
+@skenario
+def notifikasi_dan_tombol_kembali():
+    kini = lambda: hp.js("[location.hash,document.body.dataset.layar]")
+    sh(f"am start -n {PAKET}/.Layar --es buka cekin"); time.sleep(1.5); cek('notifikasi cerita membuka pertanyaannya', hp.js("!!document.querySelector('.overall')"), kini())
+    k = 'c' + baru(); hp.tulis(k, 'catatan', {'teks': 'Tujuan', 'dibuat': 1, 'diubah': 1}); hp.js("location.hash='#/catatan'"); time.sleep(.5); hp.js("i=>{location.hash='#/catatan/'+i}", k); time.sleep(.5)
+    sh('input keyevent BACK'); time.sleep(1); cek('tombol kembali: dari catatan ke daftar', kini()[1] == 'daftar', kini())
+    hp.js("document.body.appendChild(document.createElement('dialog')).showModal()"); sh('input keyevent BACK'); time.sleep(1); cek('tombol kembali: menutup dialog dulu', not hp.js("!!document.querySelector('dialog[open]')") and kini()[1] == 'daftar', kini())
 @skenario
 def ganti_akun():
     global email

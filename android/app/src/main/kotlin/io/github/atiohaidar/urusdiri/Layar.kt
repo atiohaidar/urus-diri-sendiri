@@ -14,6 +14,7 @@ import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -25,6 +26,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -57,6 +59,7 @@ class Layar : Activity() {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
         akar.setOnApplyWindowInsetsListener { _, i -> jarak(i); if (Build.VERSION.SDK_INT >= 30) WindowInsets.CONSUMED else @Suppress("DEPRECATION") i.consumeSystemWindowInsets() }
+        if (Build.VERSION.SDK_INT >= 30) akar.setWindowInsetsAnimationCallback(IkutPapanKetik())
         val p = Simpan.tampilan(this)
         warnai(p.getInt("atas", getColor(R.color.dasar)), p.getInt("bawah", getColor(R.color.kertas)))
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { kembali() }
@@ -77,7 +80,34 @@ class Layar : Activity() {
             else @Suppress("DEPRECATION") listOf(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
         akar.setPadding(kiri, 0, kanan, 0)
         atas.layoutParams = atas.layoutParams.apply { height = a }
-        bawah.layoutParams = bawah.layoutParams.apply { height = b }
+        akhirBawah = b
+        if (!papanBergerak) tinggiBawah(b)
+    }
+    private fun tinggiBawah(t: Int) { if (bawah.layoutParams.height != t) bawah.layoutParams = bawah.layoutParams.apply { height = t } }
+    private var papanBergerak = false
+    private var akhirBawah = 0
+    /**
+     * Halaman naik dan turun bersama papan ketik, gambar demi gambar, bukan melompat lebih dulu.
+     * Mesin web baru tampil sekitar tiga gambar sesudah ukurannya diganti, jadi ukurannya mendahului sebanyak itu.
+     */
+    @RequiresApi(30)
+    private inner class IkutPapanKetik : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
+        private var awal = 0
+        private val selesai = Runnable { papanBergerak = false; akar.requestApplyInsets() }
+        private fun papan(a: WindowInsetsAnimation) = a.typeMask and WindowInsets.Type.ime() != 0
+        override fun onPrepare(a: WindowInsetsAnimation) {
+            if (!papan(a)) return
+            papanBergerak = true; awal = bawah.layoutParams.height
+            akar.removeCallbacks(selesai); akar.postDelayed(selesai, 1500)      // di Android 11 animasi yang batal tidak dikabarkan
+        }
+        override fun onProgress(i: WindowInsets, semua: List<WindowInsetsAnimation>): WindowInsets {
+            val a = semua.find(::papan) ?: return i
+            val gerak = a.interpolator
+            tinggiBawah(if (gerak == null || a.durationMillis <= 0) i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()).bottom
+                else awal + ((akhirBawah - awal) * gerak.getInterpolation((a.fraction + DAHULU / a.durationMillis).coerceAtMost(1f))).toInt())
+            return i
+        }
+        override fun onEnd(a: WindowInsetsAnimation) { if (papan(a)) { akar.removeCallbacks(selesai); selesai.run() } }
     }
     /** Baris status dan tombol HP mengikuti warna halaman, juga saat aplikasi dibuka lagi. */
     fun warnai(a: Int, b: Int) {
@@ -234,6 +264,7 @@ class Layar : Activity() {
 
     companion object {
         @Volatile var terlihat = false
+        private const val DAHULU = 45f                       // milidetik
         private var kini = WeakReference<Layar>(null)
         /** Ada catatan baru dari lembar catat cepat selagi layar utama terbuka. */
         fun adaTitipan() { kini.get()?.jembatan?.kabari("titipan") }

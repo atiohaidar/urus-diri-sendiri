@@ -25,6 +25,8 @@ android {
         applicationId = "io.github.atiohaidar.urusdiri"
         minSdk = 28
         targetSdk = 36
+        // Untuk uji di HP sungguhan: -Pdampingan memasang aplikasi terpisah, jadi data aslinya tidak tersentuh.
+        if (lokal && providers.gradleProperty("dampingan").isPresent) applicationIdSuffix = ".uji"
         versionCode = (findProperty("nomor") as String?)?.toInt() ?: 1
         versionName = "1.0"
         buildConfigField("String", "ASAL", "\"$asal\"")
