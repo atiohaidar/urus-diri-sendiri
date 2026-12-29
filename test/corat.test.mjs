@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gabungIsi, kanon } from '../public/js/gabung.js';
-import { gelembung, sisip, cabut, tandai, selaras, iniCorat } from '../public/js/gelembung.js';
+import { gelembung, sisip, cabut, ganti, tandai, selaras, iniCorat } from '../public/js/gelembung.js';
 
 const buat = (...g) => g.reduce((isi, [w, teks, id = 'k' + w]) => sisip(isi, { id, w, teks }), { dibuat: 1, diubah: 1 });
 const lihat = isi => gelembung(isi).map(g => [g.w, g.teks]);
@@ -64,4 +64,9 @@ test('acak: tidak ada yang hilang, dobel, atau tertukar waktunya', () => {
     assert.equal(kanon(gabungIsi(d, x, a).corat), kanon(gabungIsi(a, x, a).corat)); assert.deepEqual(gelembung(gabungIsi(b, x, b)).length, harap.length);
     const c = sisi(), y = gabung(d, c, x); assert.deepEqual(gelembung(y).map(g => [g.id, g.w, g.teks]), [...pakai].filter(([id]) => !hapus.has(id)).map(([id, [w, t]]) => [id, w, t]).sort((p, q) => p[1] - q[1]));
   }
+});
+test('membetulkan satu gelembung: tempat, waktu, dan yang lain tetap', () => {
+  const d = buat([10, 'satu'], [20, 'dua\nbaris'], [30, 'tiga']), a = ganti(d, 'k20', 'dua betul');
+  assert.equal(a.teks, 'satu\ndua betul\ntiga'); assert.deepEqual(lihat(a), [[10, 'satu'], [20, 'dua betul'], [30, 'tiga']]);
+  assert.deepEqual(lihat(gabung(d, a, tambah(ganti(d, 'k30', 'tiga juga'), 40, 'empat'))), [[10, 'satu'], [20, 'dua betul'], [30, 'tiga juga'], [40, 'empat']]);
 });

@@ -13,6 +13,7 @@ import { $, el, kabar } from './ui.js';
 const lebar = matchMedia('(min-width: 860px)');
 
 let asal = '#/hari';                       // halaman sebelum membuka catatan, tujuan tombol kembali
+let lalu = '', dariCorat = null;           // catatan yang dibuka dari corat-coret kembali ke corat-coretnya
 function rute() {
   const [, bagian, id] = location.hash.split('/');
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -33,7 +34,9 @@ function rute() {
     bukaHari(/^\d{4}-\d\d-\d\d$/.test(id || '') ? id : undefined, bagian === 'cerita');
   } else { tutupHari(); catatan.bukaCatatan(id || null); }
   if (layar !== 'catatan' && layar !== 'corat') asal = layar === 'hari' ? bagian === 'cerita' ? '#/hari' : location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : '#/catatan';
-  for (const k of ['#kembali', '#ct-kembali']) { $(k).href = asal; $(k + ' span').textContent = asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini'; }
+  if (layar !== 'catatan') dariCorat = null; else if (lalu.startsWith('#/corat/')) dariCorat = lalu.endsWith('/' + id) ? null : lalu;
+  lalu = location.hash;
+  for (const k of ['#kembali', '#ct-kembali']) { $(k).href = dariCorat || asal; $(k + ' span').textContent = dariCorat ? 'Corat-coret' : asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini'; }
   document.querySelectorAll('[data-ke]').forEach(a => a.dataset.ke === (layar === 'hari' || layar === 'tanya' ? layar : 'catatan') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   catatan.gambarDaftar();
 }

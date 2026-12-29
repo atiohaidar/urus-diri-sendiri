@@ -3,8 +3,8 @@ import { semua, tulis, hapus, idBaru, saatUbah, bacaMeta, tulisMeta } from './si
 import { alamatFoto } from './sinkron.js';
 import { simpanGambar, menuCatatan, folderKini, dariCari } from './catatan.js';
 import { kanon } from './gabung.js';
-import { gelembung, sisip, cabut, tandai, iniCorat } from './gelembung.js';
-import { bacaBaris, bacaGaya, tulisBaris, tulisGaya, keluarkan } from './teks.js';
+import { gelembung, sisip, cabut, ganti, tandai, iniCorat } from './gelembung.js';
+import { bacaBaris, bacaGaya, tulisBaris, tulisGaya, polosBaris, keluarkan } from './teks.js';
 import { bisaSuara, dengarkan } from './suara.js';
 import { boleh } from './ai-data.js';
 import { aiNyala, pakaiAi, olehAi, bukaAturAi } from './ai-atur.js';
@@ -13,8 +13,8 @@ import { $, el, ikon, kabar, menu, dialog, tgl, geser, fmt } from './ui.js';
 
 const jam = fmt({ hour: '2-digit', minute: '2-digit' }), hariBulan = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), lengkap = fmt({ day: 'numeric', month: 'long', year: 'numeric' });
 const MAKS = 20_000, B = {}, posisi = new Map(), butir = new Map();              // id gelembung -> { li, cap }
-// lampir: foto yang menunggu dikirim. ai: { sesudah, teks, galat, henti }, hanya ada di layar.
-let id = null, lampir = [], bawah = true, dengar = 0, ai = null, hariIni = tgl();
+// lampir: foto yang menunggu dikirim. ai: { sesudah, teks, galat, henti }, hanya ada di layar. ubah: { g: id, lalu: ketikan sebelumnya }.
+let id = null, lampir = [], bawah = true, dengar = 0, ai = null, ubah = null, hariIni = tgl();
 
 const isiKini = () => semua.get(id)?.isi;
 function namaHari(h) {
@@ -74,10 +74,11 @@ function gambar() {
 const keBawah = () => { B.gulir.scrollTop = B.gulir.scrollHeight; bawah = true; B.turun.hidden = true; };
 
 function gambarKirim() {
-  const ada = B.teks.value.trim() || lampir.length, mik = !ada && bisaSuara();
+  const ada = B.teks.value.trim() || lampir.length || ubah, mik = !ada && bisaSuara();
   B.kirim.hidden = !ada && !mik;
   B.kirim.setAttribute('aria-label', mik ? dengar ? 'Berhenti mendengarkan' : 'Bicara' : 'Kirim'); B.kirim.toggleAttribute('data-dengar', mik && !!dengar);
   if (B.kirim.dataset.rupa !== String(mik)) { B.kirim.dataset.rupa = String(mik); B.kirim.replaceChildren(ikon(mik ? 'mik' : 'kirim')); }
+  B.ubah.hidden = !ubah; B.foto.hidden = !!ubah;
   B.teks.placeholder = dengar ? 'Mendengarkan…' : lampir.length ? 'Tambah tulisan, boleh kosong' : 'Tulis apa saja';
 }
 function tinggi() { const t = B.teks; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight + 2) + 'px'; gambarKirim(); }
@@ -102,11 +103,35 @@ async function taruh(ke, g) {
   return ke;
 }
 function kirim() {
+  if (ubah) return selesaiUbah();
   const teks = jadiTeks(B.teks.value.slice(0, MAKS), lampir), semula = B.teks.value, foto = lampir;
   if (!teks) return;
   B.teks.value = ''; lampir = []; tinggi(); gambarLampir();
   if (titipan) titip();
   taruh(id, { teks }).catch(() => { if (!B.teks.value && !lampir.length) { B.teks.value = semula; lampir = foto; tinggi(); gambarLampir(); } });
+}
+/** Betulkan satu gelembung lewat kolom ketik yang sama. */
+function mulaiUbah(g) {
+  if (ubah) selesaiUbah();
+  ubah = { g: g.id, lalu: B.teks.value }; B.teks.value = tulisanDari(g.teks).split('\n').map(polosBaris).join('\n');
+  tinggi(); titipNanti(); B.teks.focus(); B.teks.setSelectionRange(B.teks.value.length, B.teks.value.length);
+}
+function selesaiUbah(batal) {
+  const { g, lalu } = ubah, tulisan = B.teks.value;
+  ubah = null; B.teks.value = lalu; tinggi();
+  if (titipan) titip();
+  // Gagal tersimpan: kembalikan ke kolomnya, jangan sampai hilang diam-diam.
+  const ke = id;
+  if (!batal) pasangUbahan(ke, g, tulisan).catch(() => { if (id === ke && !ubah) { ubah = { g, lalu: B.teks.value }; B.teks.value = tulisan; tinggi(); titipNanti(); } });
+}
+async function pasangUbahan(ke, g, tulisan) {
+  const isi = semua.get(ke)?.isi, x = iniCorat(isi) && gelembung(isi).find(b => b.id === g), baru = tulisan.replace(/\r\n?/g, '\n').replace(/^\s*\n|\s+$/g, '');
+  if (!x) return baru && taruh(ke, { teks: jadiTeks(baru) });            // keburu dihapus atau dikunci: tulisannya jangan hilang
+  const lama = tulisanDari(x.teks).split('\n'), foto = fotoDari(x.teks);
+  if (lama.map(polosBaris).join('\n') === baru || !baru && !foto.length) return;
+  // Baris yang dibuat berjenis (centang, poin) di editor tetap jenisnya.
+  const b = baru.split('\n'), tetap = b.length === lama.length, jadi = b.map((s, i) => tetap && polosBaris(lama[i]) === s ? lama[i] : tulisBaris({ ...(tetap ? bacaBaris(lama[i]) : { t: 'p' }), isi: tulisGaya([{ s }]) }));
+  await tulis(ke, 'catatan', { ...ganti(isi, g, [...foto.map(f => `![](foto:${f})`), ...(baru ? jadi : [])].join('\n')), diubah: Date.now() });
 }
 async function bicara() {
   if (dengar) { dengar = 0; return gambarKirim(); }
@@ -132,14 +157,17 @@ const pilihFoto = e => /Android/.test(navigator.userAgent) ? menu(e.currentTarge
 function pilih(g, jangkar) {
   const x = gelembung(isiKini()).find(b => b.id === g);
   if (!x || !getSelection().isCollapsed && B.daftar.contains(getSelection().anchorNode)) return;
-  const jadi = semua.get(x.ke)?.isi, foto = fotoDari(x.teks), tulisan = keluarkan(tulisanDari(x.teks)).trim(), tautan = /https?:\/\/[^\s<>"]+/.exec(tulisan)?.[0], untuk = id;
-  menu(jangkar, null, [
+  const jadi = semua.get(x.ke)?.isi, foto = fotoDari(x.teks), tulisan = keluarkan(tulisanDari(x.teks)).trim(), judul = (tulisan || 'Foto').replace(/\s+/g, ' '), tautan = /https?:\/\/[^\s<>"]+/.exec(tulisan)?.[0], untuk = id;
+  const d = menu(jangkar, judul.length > 60 ? judul.slice(0, 60) + '…' : judul, [
+    { teks: 'Ubah', ikon: 'tulis', saat: () => mulaiUbah(x) },
     jadi && !jadi.buang ? { teks: 'Buka catatannya', ikon: 'catatan', saat: () => { location.hash = '#/catatan/' + x.ke; } } : { teks: 'Jadikan catatan', ikon: 'catatan', saat: () => jadikan(untuk, x) },
     ...foto.map((f, i) => ({ teks: foto.length > 1 ? `Lihat foto ${i + 1}` : 'Lihat foto', ikon: 'foto', saat: () => lihatFoto(f) })),
     ...(tautan ? [{ teks: 'Buka tautan', ikon: 'lanjut', saat: () => open(tautan, '_blank', 'noopener') }] : []),
     ...(tulisan ? [{ teks: 'Salin', ikon: 'salin', saat: () => navigator.clipboard.writeText(tulisan).then(() => kabar('Disalin.'), () => kabar('Tidak bisa menyalin di browser ini.')) }] : []),
     { teks: 'Hapus', ikon: 'sampah', bahaya: true, saat: () => hapusGelembung(untuk, x) },
   ]);
+  // Di laptop orang langsung mengetik lagi sesudah memilih; ketikannya jangan jatuh ke mana-mana.
+  if (matchMedia('(min-width: 860px)').matches) d.addEventListener('close', () => { if (id === untuk && !document.querySelector('dialog[open]')) B.teks.focus(); });
 }
 function lihatFoto(f) {
   const i = el('img', { alt: 'Foto' }), d = dialog('lihat-foto', [i, el('div', { class: 'tombol' }, el('span', { class: 'sela' }), el('button', { type: 'button', class: 'garis', onclick: () => d.close() }, 'Tutup'))]);
@@ -151,6 +179,7 @@ async function jadikan(ke, g) {
   if (!iniCorat(asal)) return;
   const baru = semua.has('c-' + g.id) ? idBaru('c') : 'c-' + g.id;
   await tulis(baru, 'catatan', { teks: [tulisanDari(g.teks), ...foto].filter(Boolean).join('\n'), dibuat: kini, diubah: kini, ...(asal.folder && { folder: asal.folder }), ...(asal.tanpaAi && { tanpaAi: 1 }) });
+  $('#kabar').hidden = true;                                // pesan "Dihapus" dari ide sebelumnya jangan terbawa ke catatan ini
   const isi = semua.get(ke)?.isi;
   if (iniCorat(isi)) await tulis(ke, 'catatan', { ...tandai(isi, g.id, baru), diubah: kini });
   location.hash = '#/catatan/' + baru;
@@ -207,7 +236,8 @@ export function bukaCorat(baru) {
 /** Yang belum sempat dikirim ikut disimpan, karena di aplikasi ini semua yang diketik tersimpan. */
 export function tutupCorat() {
   if (!id) return;
-  kirim(); tutupAi();
+  kirim(); if (B.teks.value) kirim();                       // yang kedua: ketikan yang disisihkan selagi mengubah
+  tutupAi();
   if (bawah) posisi.delete(id); else posisi.set(id, B.gulir.scrollTop);
   id = null; $('#corat').hidden = true; butir.clear(); B.daftar.replaceChildren();              // isinya jangan tertinggal di halaman
 }
@@ -221,8 +251,9 @@ const tabIni = idBaru('t');
 let titipan = false, jedaTitip, lepas;
 function titip() {
   clearTimeout(jedaTitip);
-  const ada = id && (B.teks.value.trim() || lampir.length);
-  if (ada || titipan) tulisMeta('draf', ada ? { id, teks: B.teks.value, foto: lampir, tab: tabIni } : undefined).catch(console.error);
+  // Selagi mengubah ide, ketikan yang disisihkan ikut dititipkan.
+  const teks = ubah ? ubah.lalu : B.teks.value, ada = id && (B.teks.value.trim() || teks.trim() || lampir.length);
+  if (ada || titipan) tulisMeta('draf', ada ? { id, teks, foto: lampir, tab: tabIni, ...(ubah && { ubah: { g: ubah.g, teks: B.teks.value } }) } : undefined).catch(console.error);
   titipan = !!ada;
   // Selama ada titipan, tab ini memegang kunci bernama, supaya tab lain tahu pemiliknya masih terbuka.
   if (!ada) { lepas?.(); lepas = null; } else if (!lepas) navigator.locks?.request('draf-' + tabIni, () => new Promise(ok => { if (titipan) lepas = ok; else ok(); }));
@@ -236,6 +267,8 @@ export async function ambilTitipan() {
   for (let n = 0; (await navigator.locks?.query())?.held.some(k => k.name === 'draf-' + d.tab); n++) { if (n > 4) return; await new Promise(r => setTimeout(r, 200)); }
   if (kanon(await bacaMeta('draf')) !== kanon(d)) return;
   await tulisMeta('draf', undefined);
+  if (d.ubah) await pasangUbahan(d.id, d.ubah.g, d.ubah.teks);
+  if (!d.teks.trim() && !d.foto?.length) return;
   if (id === d.id && !B.teks.value && !lampir.length) { B.teks.value = d.teks; lampir = d.foto || []; tinggi(); gambarLampir(); titipNanti(); }
   else await taruh(d.id, { teks: jadiTeks(d.teks, d.foto) });
 }
@@ -246,9 +279,11 @@ export function siapkanCorat() {
   Object.assign(B, {
     daftar: el('ol', { class: 'ct-daftar', id: 'ct-daftar', 'aria-label': 'Ide' }),
     lanjut: el('a', { class: 'ct-lanjut', id: 'ct-lanjut' }, el('span', {}, 'Lanjutkan yang terakhir'), el('b')),
-    lain: tombol('ikon-btn', 'Pilihan lain', 'lain', e => menuCatatan(e.currentTarget, id, [{ teks: 'Buka sebagai catatan biasa', ikon: 'tulis', saat: () => { location.replace('#/catatan/' + id); } }]), 'ct-lain'),
+    lain: tombol('ikon-btn', 'Pilihan lain', 'lain', e => menuCatatan(e.currentTarget, id, [{ teks: 'Lihat sebagai satu tulisan', ikon: 'tulis', saat: () => { location.replace('#/catatan/' + id); } }]), 'ct-lain'),
     tanya: el('button', { type: 'button', class: 'chip', id: 'ct-tanya', onclick: tanyaAi }, 'Tanya AI'),
     turun: tombol('ct-turun turun', 'Ke bawah', 'lanjut', keBawah, 'ct-turun'),
+    ubah: el('div', { class: 'ct-ubah', id: 'ct-ubah', hidden: true }, 'Mengubah ide', el('button', { type: 'button', class: 'polos', onclick: () => { selesaiUbah(true); B.teks.focus(); } }, 'Batal')),
+    foto: tombol('ikon-btn', 'Kirim gambar', 'foto', pilihFoto, 'ct-foto'),
     lampir: el('div', { class: 'ct-lampir', id: 'ct-lampir', hidden: true }),
     teks: el('textarea', { id: 'ct-teks', rows: '1', maxlength: String(MAKS), 'aria-label': 'Tulis satu ide', autocapitalize: 'sentences', oninput: ketik,
       // Di laptop Enter mengirim, di HP Enter membuat baris baru, sama seperti Tanya.
@@ -262,8 +297,8 @@ export function siapkanCorat() {
   $('#corat').replaceChildren(
     el('header', { class: 'ct-kepala' }, el('a', { class: 'kembali', id: 'ct-kembali', href: '#/catatan' }, ikon('kembali'), el('span')), el('span', { class: 'sela' }), B.tanya, B.lain),
     B.gulir, el('div', { class: 'ct-apung' }, B.turun),
-    el('form', { class: 'ct-form', onsubmit: e => { e.preventDefault(); if (B.teks.value.trim() || lampir.length) kirim(); else if (bisaSuara()) bicara(); } },
-      el('div', { class: 'ob-lebar' }, B.lampir, el('div', { class: 'ct-baris' }, el('div', { class: 'ct-kolom' }, B.teks, tombol('ikon-btn', 'Kirim gambar', 'foto', pilihFoto, 'ct-foto')), B.kirim)), B.galeri, B.kamera));
+    el('form', { class: 'ct-form', onsubmit: e => { e.preventDefault(); if (B.teks.value.trim() || lampir.length || ubah) kirim(); else if (bisaSuara()) bicara(); } },
+      el('div', { class: 'ob-lebar' }, B.ubah, B.lampir, el('div', { class: 'ct-baris' }, el('div', { class: 'ct-kolom' }, B.teks, B.foto), B.kirim)), B.galeri, B.kamera));
   // Tombol kirim tidak boleh merebut fokus, supaya papan ketik HP tidak turun naik.
   B.kirim.addEventListener('mousedown', e => e.preventDefault());
   let tinggiLalu = 0;
@@ -273,7 +308,7 @@ export function siapkanCorat() {
   saatUbah(ids => {
     if (!id) return;
     if (ai && !boleh(semua.get(id), semua)) tutupAi();
-    if (ids.includes(id) && semua.has(id) && !iniCorat(isiKini())) { const h = isiKini().buang ? '#/catatan' : '#/catatan/' + id; if (B.teks.value.trim() || lampir.length) kirim(); return location.replace(h); }
+    if (ids.includes(id) && semua.has(id) && !iniCorat(isiKini())) { const h = isiKini().buang ? '#/catatan' : '#/catatan/' + id; if (ubah) kirim(); if (B.teks.value.trim() || lampir.length) kirim(); return location.replace(h); }
     if (ids.includes(id) || ids.some(i => butir.size && i !== id)) gambar();
   });
   addEventListener('ubah-ai', () => { if (!aiNyala()) tutupAi(); gambar(); });

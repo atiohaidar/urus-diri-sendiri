@@ -100,6 +100,14 @@ export function cabut(isi, id) {
   const { [id]: _, ...corat } = catat(baca(isi), baris);
   return { ...isi, teks: baris.filter((_, j) => !buang.has(j)).join('\n'), corat };
 }
+/** Ganti tulisan satu gelembung di tempatnya; waktunya tetap. */
+export function ganti(isi, id, teks) {
+  const lama = baca(isi), g = lama.find(x => x.id === id), baru = teks.split('\n'), jadi = [], ke = new Map();
+  if (!g) return isi;
+  let di;
+  (isi.teks || '').split('\n').forEach((b, j) => { if (j === g.baris[0]) { di = jadi.length; jadi.push(...baru); } if (!g.baris.includes(j)) { ke.set(j, jadi.length); jadi.push(b); } });
+  return { ...isi, teks: jadi.join('\n'), corat: catat(lama.map(x => ({ ...x, baris: x === g ? baru.map((_, k) => di + k) : x.baris.map(j => ke.get(j)) })), jadi) };
+}
 export function tandai(isi, id, ke) {
   const corat = catat(baca(isi), (isi.teks || '').split('\n'));
   return corat[id] ? { ...isi, corat: { ...corat, [id]: { ...corat[id], ke } } } : isi;

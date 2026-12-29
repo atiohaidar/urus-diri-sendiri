@@ -77,7 +77,7 @@ let hasil = [], tampil = 0, asalCari = false;
 const TAHAP = 60;
 
 function kartu(r, lokasi = true) {
-  const x = ringkas(r.isi), info = [kapan(r.isi.diubah), iniCorat(r.isi) && 'corat-coret', lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
+  const x = ringkas(r.isi), info = [iniCorat(r.isi) && 'Corat-coret', kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
   const a = el('a', { href: alamat(r.id), class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
     el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), judul(r.isi)), (x.cuplik || x.kunci) && el('span', {}, x.kunci ? 'Terkunci' : x.cuplik), el('small', {}, info));
   if (x.foto) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
