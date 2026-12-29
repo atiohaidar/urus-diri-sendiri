@@ -6,6 +6,8 @@ import { Naskah, NaskahKunci } from './naskah.js';
 import * as gembok from './kunci.js';
 import { siapkanCari, bukaCari, tutupCari, segarkanCari } from './cari.js';
 import { polosBaris, keluarkan } from './teks.js';
+import { iniCorat, selaras } from './gelembung.js';
+import { coratBaru } from './corat.js';
 import { bidangSandi } from './atur.js';
 import { boleh } from './ai-data.js';
 import { aiNyala } from './ai-atur.js';
@@ -32,7 +34,7 @@ function ringkas(isi) {
     const i = polos.findIndex(b => b.trim());
     r = {
       judul: i < 0 ? '' : polos[i].trim().slice(0, 120),
-      kunci: !!isi.kunci, cuplik: i < 0 ? '' : cuplikan(baris.slice(i + 1, 40)).slice(0, 140),
+      kunci: !!isi.kunci, cuplik: i < 0 ? '' : cuplikan(baris.slice(i + 1, 40), isi.corat).slice(0, 140),
       foto: /^!\[\]\(foto:([\w-]+)\)$/m.exec(isi.teks || '')?.[1],
       get cari() { const v = polosSemua().join('\n').toLowerCase(); Object.defineProperty(this, 'cari', { value: v }); return v; },
       ceklis: baris.filter(b => /^ *- \[[ xX]\]/.test(b)).length, beres: baris.filter(b => /^ *- \[[xX]\]/.test(b)).length,
@@ -42,11 +44,15 @@ function ringkas(isi) {
   return r;
 }
 /** Butir daftar dipisah koma, supaya daftar belanja terbaca dari luar. */
-const cuplikan = baris => baris.map(b => [polosBaris(b).trim(), /^ *(-|\d+\.) /.test(b)]).filter(([s]) => s)
+const cuplikan = (baris, corat) => baris.map(b => [polosBaris(b).trim(), corat || /^ *(-|\d+\.) /.test(b)]).filter(([s]) => s)
   .map(([s, butir], i, a) => s + (i < a.length - 1 ? butir && a[i + 1][1] ? ', ' : ' ' : '')).join('');
 const judul = isi => ringkas(isi).judul || (ringkas(isi).foto ? 'Foto' : 'Catatan baru');
 
 export const folder = () => [...semua.values()].filter(r => r.jenis === 'folder').sort((a, b) => a.isi.nama.localeCompare(b.isi.nama, 'id', { numeric: true }));
+/** Folder yang sedang dibuka, untuk catatan baru. */
+export const folderKini = () => adaMap(map) ? map : undefined;
+/** Corat-coret dibuka di layarnya sendiri, kecuali yang di Sampah atau terkunci. */
+const alamat = id => (iniCorat(semua.get(id)?.isi) ? '#/corat/' : '#/catatan/') + id;
 const adaMap = id => semua.get(id)?.jenis === 'folder';
 const catatan = () => [...semua.values()].filter(r => r.jenis === 'catatan');
 
@@ -71,12 +77,14 @@ let hasil = [], tampil = 0, asalCari = false;
 const TAHAP = 60;
 
 function kartu(r, lokasi = true) {
-  const x = ringkas(r.isi), info = [kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
-  const a = el('a', { href: '#/catatan/' + r.id, class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
+  const x = ringkas(r.isi), info = [kapan(r.isi.diubah), iniCorat(r.isi) && 'corat-coret', lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
+  const a = el('a', { href: alamat(r.id), class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
     el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), judul(r.isi)), (x.cuplik || x.kunci) && el('span', {}, x.kunci ? 'Terkunci' : x.cuplik), el('small', {}, info));
   if (x.foto) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
   return a;
 }
+/** Kata yang sedang dicari, kalau halaman ini dibuka dari hasil pencarian. */
+export function dariCari() { const k = asalCari ? kata.trim().toLowerCase() : ''; asalCari = false; return k; }
 export const terakhir = n => catatan().filter(r => !r.isi.buang).sort((a, b) => b.isi.diubah - a.isi.diubah).slice(0, n).map(r => kartu(r));
 function tambah() {
   const wadah = $('#butir'), f = document.createDocumentFragment();
@@ -216,14 +224,14 @@ async function buang(id) {
   if (!semua.has(id)) return;
   await tulis(id, 'catatan', { ...semua.get(id).isi, buang: Date.now() });
   if (dibuka === id) pergi('#/catatan');
-  kabar('Dipindahkan ke Sampah.', 'Urungkan', () => { pulihkan(id); location.hash = '#/catatan/' + id; });
+  kabar('Dipindahkan ke Sampah.', 'Urungkan', () => { pulihkan(id); location.hash = alamat(id); });
 }
 function pulihkan(id) {
   if (map === SAMPAH) map = SEMUA;           // supaya tombol kembali tidak mendarat di Sampah yang kosong
   const { buang: _, ...isi } = semua.get(id).isi;
   return tulis(id, 'catatan', isi);
 }
-function menuCatatan(jangkar, id) {
+export function menuCatatan(jangkar, id, awal = []) {
   const r = semua.get(id);
   if (!r) return;
   /** Isi yang boleh disalin: catatan terkunci hanya kalau sedang dibuka. */
@@ -232,6 +240,7 @@ function menuCatatan(jangkar, id) {
     { teks: 'Pulihkan', saat: () => pulihkan(id) },
     { teks: 'Hapus selamanya', bahaya: true, saat: async () => { if (r.isi.kunci) hapusTerkunci(id); else if (await tanya('Hapus selamanya?', 'Catatan ini tidak bisa dikembalikan lagi.', 'Hapus', true)) hapus([id]); } },
   ] : [
+    ...awal,
     { teks: r.isi.sematkan ? 'Lepas sematan' : 'Sematkan di atas', saat: () => { const { sematkan, ...isi } = semua.get(id).isi; tulis(id, 'catatan', sematkan ? isi : { ...isi, sematkan: 1 }); } },
     ...(dibuka === id ? [...(naskah ? [{ teks: 'Cari di catatan ini', saat: () => bukaCari() }] : []), ...(r.isi.kunci ? [] : [{ teks: 'Versi sebelumnya', saat: () => bukaVersi(id) }])] : []),
     { teks: 'Pindahkan ke folder', ikon: undefined, saat: () => pilihFolder(jangkar, id) },
@@ -310,7 +319,7 @@ export function bukaCatatan(id) {
     gantiRupa: () => bukaUlang(id),
     id, jenis: 'catatan',
     awal: { teks: '', dibuat: kini, diubah: kini, ...(adaMap(map) && { folder: map }) },
-    baca: () => ({ teks: editor.teks() }),
+    baca: () => selaras(naskah?.lihat, editor.teks()),
     pasang: isi => { editor.luar(isi.teks); kepala(); segarkanCari(); },
     sibuk: () => editor.susun,
     jeda: () => Math.min(1000, 250 + (naskah?.lihat.teks.length || 0) / 200),   // catatan raksasa disimpan lebih jarang
@@ -391,9 +400,9 @@ async function kunciCatatan(id) {
       if (dibuka === id) await simpanSekarang();
       const kini = semua.get(id)?.isi;
       if (!kini || kini.kunci) return d.close();
-      const kunci = await gembok.acak(id, kini.teks, pakai);
+      const kunci = await gembok.acak(id, kini.teks, pakai), { corat: _, ...tanpaCorat } = kini;
       gembok.lupakan();                                    // "terkunci" harus berarti terkunci, mulai saat ini juga
-      await tulis(id, 'catatan', { ...kini, teks: nama.value.trim() || 'Catatan terkunci', kunci, ...(nama.value.trim() === awal.trim() && { ikut: 1 }) }, kini);
+      await tulis(id, 'catatan', { ...tanpaCorat, teks: nama.value.trim() || 'Catatan terkunci', kunci, ...(nama.value.trim() === awal.trim() && { ikut: 1 }) }, kini);
       posisi.delete(id); d.close();
       document.querySelectorAll(`.butir[data-id="${CSS.escape(id)}"]`).forEach(x => x.remove());   // cuplikan lama di halaman yang tersembunyi
       kabar('Catatan sudah terkunci.');
@@ -404,6 +413,7 @@ async function kunciCatatan(id) {
   el('label', { class: 'isian' }, 'Nama yang tetap terlihat di daftar. Jangan tulis rahasia di sini.', nama),
   el('p', { class: 'awas' }, 'Kalau sandi ini lupa, isinya hilang selamanya. Tidak ada kode pemulihan untuk kunci.'),
   /^!\[\]\(foto:/m.test(isi.teks) && el('p', { class: 'awas' }, 'Foto di catatan ini tidak ikut diacak, hanya tulisannya.'),
+  isi.corat && el('p', { class: 'awas' }, 'Sesudah dikunci, corat-coret ini jadi catatan biasa. Tulisannya utuh, tapi jam tiap idenya tidak ikut.'),
   galat, tetap, el('div', { class: 'tombol' }, el('button', { type: 'button', class: 'garis', onclick: () => d.close() }, 'Batal'), kirim)));
   a.i.focus();
 }
@@ -434,7 +444,7 @@ function kepala() {
   $('#waktu').textContent = semua.has(dibuka) ? `Tersimpan otomatis, ${kapan(isi.diubah)}` : 'Langsung tulis saja, tersimpan sendiri';
   $('#chip-map').textContent = adaMap(isi.folder) ? semua.get(isi.folder).isi.nama : '+ Folder';
   $('#chip-map').hidden = !!isi.buang; $('#alat').hidden = !!isi.buang;
-  $('#di-sampah').hidden = !isi.buang;
+  $('#di-sampah').hidden = !isi.buang; $('#buka-corat').hidden = !iniCorat(isi); $('#ajak-corat').hidden = semua.has(dibuka);
   if (editor.aktif === !!isi.buang) editor.aktif = !isi.buang;
 }
 function tandai() {
@@ -517,6 +527,8 @@ export function siapkan() {
   $('#kertas').addEventListener('mousedown', e => { if (e.target === $('#kertas') && editor.aktif) { e.preventDefault(); editor.fokusBawah(e.clientY); } });
   $('#chip-map').addEventListener('click', async e => { const j = e.currentTarget; await simpanSekarang(); if (semua.has(dibuka)) pilihFolder(j, dibuka); });
   $('#lain').addEventListener('click', async e => { const j = e.currentTarget; await simpanSekarang(); menuCatatan(j, dibuka); });
+  $('#buka-corat').addEventListener('click', async () => { await simpanSekarang(); if (dibuka) location.replace(alamat(dibuka)); });
+  $('#ajak-corat button').addEventListener('click', coratBaru);
   $('#pulihkan').addEventListener('click', () => pulihkan(dibuka));
   for (const b of ['#baru', '#baru-hp']) $(b).addEventListener('click', catatanBaru);
   $('#map-lain').addEventListener('click', e => menuMap(e.currentTarget));

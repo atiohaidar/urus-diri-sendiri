@@ -33,7 +33,7 @@ export function lihat(r) {
   const i = r.isi;
   if (r.jenis === 'catatan') {
     const teks = keluarkan(i.teks || ''), judul = (i.teks || '').split('\n').map(b => polosBaris(b).trim()).find(Boolean) || 'Catatan tanpa judul';
-    x = { judul: potong(judul, 80), isi: teks, hari: [i.dibuat, i.diubah].filter(Boolean).map(t => tgl(new Date(t))), ke: '#/catatan/' + r.id };
+    x = { judul: potong(judul, 80), isi: teks, hari: [i.dibuat, i.diubah].filter(Boolean).map(t => tgl(new Date(t))), ke: (i.corat ? '#/corat/' : '#/catatan/') + r.id };
   } else if (r.jenis === 'hari') {
     const h = r.id.slice(5);
     x = { judul: 'Check-in ' + tanggal(dariTgl(h)), isi: ISIAN_HARI.map(([k, n]) => [k, i[n]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => `${k}: ${v.trim()}`).join('\n'), hari: [h], ke: '#/hari/' + h };
