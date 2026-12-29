@@ -347,7 +347,7 @@ export function bukaAturan() {
         el(
           'p',
           {},
-          'Pakai catatanmu dari aplikasi Claude: mencari, membaca, serta menambah catatan dan tugas baru. Tidak wajib.',
+          'Pakai catatanmu dari aplikasi Claude: mencari, membaca, menambah, dan mengubah kalau kamu izinkan. Tidak wajib.',
         ),
         el('button', { type: 'button', class: 'garis', id: 'atur-sambung', onclick: bukaSambung }, 'Atur sambungan'),
       ),

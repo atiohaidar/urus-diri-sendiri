@@ -149,6 +149,7 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     hp.wait_for_selector('#sambung-hari')
     cek('alamat sambungan tampil', hp.inner_text('#sambung-alamat') == URL + '/api/mcp')
     cek('cerita harian bawaannya mati', not hp.is_checked('#sambung-hari'))
+    cek('mengubah catatan bawaannya mati', not hp.is_checked('#sambung-ubah'))
     cek_tampilan(hp, 'atur', "[...document.querySelectorAll('dialog')].at(-1)")
 
     # service worker aktif, lalu dibuka dari situs lain dalam keadaan sudah masuk di aplikasi
@@ -268,6 +269,18 @@ with browser(sys.argv[1] if len(sys.argv) > 1 else 'chromium') as b:
     # sakelar dan putuskan
     buka_atur(hp)
     hp.wait_for_selector('.sambungan li')
+    ubahan = {'id': i, 'cari': 'beli santan', 'ganti': 'beli santan kental'}
+    cek('mengubah ditolak selama belum dinyalakan', 'belum mengizinkan' in alat_ai(A, 'ubah_catatan', **ubahan)[1])
+    hp.click('#sambung-ubah')
+    tunggu(hp, "document.querySelector('#sambung-ubah')?.checked&&!document.querySelector('#sambung-ubah').disabled")
+    hp.wait_for_timeout(300)
+    cek('dinyalakan: perubahan tersimpan', 'tersimpan' in alat_ai(A, 'ubah_catatan', **ubahan)[1])
+    sinkron(hp, laptop)
+    cek(
+        'catatan yang diubah AI sampai ke dua perangkat',
+        all(isi(g)[i]['teks'].endswith('beli santan kental dan cabai') for g in (hp, laptop)),
+        isi(hp)[i],
+    )
     cek('dua sambungan tampil', hp.locator('.sambungan li').count() == 2)
     cek_tampilan(hp, 'tersambung', "[...document.querySelectorAll('dialog')].at(-1)")
     hp.click('#sambung-hari')

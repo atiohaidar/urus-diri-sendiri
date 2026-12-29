@@ -80,7 +80,7 @@ async function akunBaru() {
   const tulis = (id, jenis, isi, dasar = 0) =>
     kirimJson('/api/sinkron', { data: [{ id, jenis, isi: JSON.stringify(isi), dasar }] }, kepala).then(x => x.json());
   const tarik = async (sejak = 0) => (await minta('/api/sinkron?sejak=' + sejak, { headers: kepala })).json();
-  const setel = hari => kirimJson('/api/sambungan', { hari }, kepala);
+  const setel = (hari, ubah) => kirimJson('/api/sambungan', { hari, ubah }, kepala);
   return { ...akun, kode, kepala, tulis, tarik, setel };
 }
 async function klienBaru(alamat = [KEMBALI], nama = 'Claude') {
@@ -606,6 +606,135 @@ test('catatan baru lewat aturan revisi yang sama, dan permintaan terulang tidak 
     assert.equal((await alat(t, 'tambah_catatan', salah)).galat, true);
 });
 
+test('mengubah: hanya kalau dinyalakan, satu potongan yang pasti, dan sisanya utuh', async () => {
+  const a = await akunBaru();
+  const F = '![](foto:abc)';
+  const awal = catatan(`Belanja\n- **beras** 5 \\* 2\n${F}\n- telur\n- telur asin`, {
+    tag: { '#pasar': 1 },
+    sematkan: 1,
+  });
+  await a.tulis('c1', 'catatan', awal);
+  const t = (await sambungkan(a)).access_token;
+  const ubah = (cari, ganti, id = 'c1') => alat(t, 'ubah_catatan', { id, cari, ganti });
+  const kini = async (id = 'c1') => {
+    const r = (await a.tarik()).data.find(x => x.id === id);
+    return { rev: r.rev, isi: JSON.parse(r.isi) };
+  };
+  const mati = await ubah('Belanja', 'X');
+  assert.ok(mati.galat && /belum mengizinkan/.test(mati.teks));
+  assert.deepEqual(await kini(), { rev: 1, isi: awal });
+  const s = await (await a.setel(undefined, true)).json();
+  assert.deepEqual([s.hari, s.ubah], [false, true]);
+  assert.equal((await (await a.setel(true)).json()).ubah, true, 'sakelar lain tidak ikut berubah');
+  assert.equal((await kirimJson('/api/sambungan', {}, a.kepala)).status, 400);
+
+  // Yang dibaca bisa langsung disalin ke "cari", dan alamat fotonya tidak ikut keluar.
+  const { teks } = await alat(t, 'baca_catatan', { id: 'c1' });
+  assert.ok(teks.includes('- **beras** 5 \\* 2\n[[foto 1]]\n- telur') && !teks.includes('foto:'), teks);
+  assert.equal((await ubah('- **beras** 5 \\* 2\r\n[[foto 1]]', '[[foto 1]]\n- **beras** 3\n- gula')).galat, false);
+  const { rev, isi } = await kini();
+  assert.equal(rev, 2);
+  assert.ok(isi.diubah > awal.diubah);
+  assert.deepEqual(isi, {
+    ...awal,
+    diubah: isi.diubah,
+    teks: `Belanja\n${F}\n- **beras** 3\n- gula\n- telur\n- telur asin`,
+  });
+
+  for (const [cari, ganti] of [
+    ['telur', 'bebek'],
+    ['tidak ada', 'x'],
+    [' \n', 'x'],
+    ['gula', 'gula'],
+    ['[[foto 1]]\n', ''],
+    ['gula', 'gula\n![](foto:lain)'],
+    ['gula', 'gula\n[[foto 1]]'],
+    [`Belanja\n[[foto 1]]\n- **beras** 3\n- gula\n- telur\n- telur asin`, ''],
+  ])
+    assert.equal((await ubah(cari, ganti)).galat, true, cari);
+  assert.equal((await kini()).rev, 2);
+
+  // Permintaan yang terulang tidak menggandakan, tapi sesudah diurungkan pengguna boleh dikerjakan lagi.
+  await ubah('- gula', '- gula\n- kopi');
+  assert.match((await ubah('- gula', '- gula\n- kopi')).teks, /Sudah tersimpan/);
+  const k = await kini();
+  assert.equal(k.isi.teks.split('kopi').length, 2);
+  await a.tulis('c1', 'catatan', { ...k.isi, teks: isi.teks }, k.rev);
+  await ubah('- gula', '- gula\n- kopi');
+  assert.match((await kini()).isi.teks, /- gula\n- kopi\n- telur/);
+
+  // Yang tidak boleh dibaca juga tidak bisa diubah, dan jawabannya sama dengan yang tidak ada.
+  await a.tulis('c2', 'catatan', catatan('Zebra', { tanpaAi: 1 }));
+  await a.tulis('c3', 'catatan', catatan('Zebra', { kunci: { d: 'x' } }));
+  await a.tulis('c4', 'catatan', catatan('Zebra', { buang: 5 }));
+  await a.tulis('t1', 'tugas', { teks: 'Zebra', tanggal: '2026-12-02' });
+  const b = await akunBaru();
+  await b.tulis('c5', 'catatan', catatan('Zebra'));
+  const tiada = await ubah('Zebra', 'X', 'c-tidak-ada');
+  for (const id of ['c2', 'c3', 'c4', 'c5']) assert.deepEqual(await ubah('Zebra', 'X', id), tiada, id);
+  assert.match((await ubah('Zebra', 'X', 't1')).teks, /hanya catatan/);
+  for (const id of ['c2', 'c3', 'c4', 't1'])
+    assert.deepEqual([(await kini(id)).rev, (await kini(id)).isi.teks], [1, 'Zebra']);
+  await a.setel(undefined, false);
+  assert.equal((await ubah('kopi', 'teh')).galat, true);
+});
+
+test('mengubah selagi perangkat menulis: tulisan perangkat tidak tertimpa', async () => {
+  const a = await akunBaru();
+  await a.tulis('c1', 'catatan', catatan('Judul\nsatu\ndua'));
+  await a.setel(undefined, true);
+  const t = (await sambungkan(a)).access_token;
+  // Perangkat menyela tepat sebelum tulisan AI masuk.
+  const asli = env.DB;
+  let sela = async () => a.tulis('c1', 'catatan', catatan('Judul\nsatu\ndua\ndari HP'), 1);
+  env.DB = {
+    prepare: s => asli.prepare(s),
+    batch: async p => {
+      const f = sela;
+      sela = null;
+      if (f) {
+        env.DB = asli;
+        await f();
+      }
+      return asli.batch(p);
+    },
+  };
+  try {
+    assert.equal((await alat(t, 'ubah_catatan', { id: 'c1', cari: 'satu', ganti: 'SATU' })).galat, false);
+  } finally {
+    env.DB = asli;
+  }
+  assert.equal(sela, null, 'selaannya benar terjadi');
+  const [r] = (await a.tarik()).data;
+  assert.deepEqual([r.rev, JSON.parse(r.isi).teks], [3, 'Judul\nsatu\ndua\ndari HP'.replace('satu', 'SATU')]);
+});
+
+test('mengubah satu ide di Kolam: waktu ide lain dan ide itu sendiri tetap', async () => {
+  const { sisip, gelembung } = await import('../public/js/gelembung.js');
+  const a = await akunBaru();
+  const kolam = [
+    [1e12, 'ide lama'],
+    [2e12, 'beli \\*cat\\*\nwarna biru'],
+    [3e12, 'ide baru'],
+  ].reduce((isi, [w, teks]) => sisip(isi, { id: 'g' + w, w, teks }), { corat: {}, teks: '', dibuat: 1, diubah: 3e12 });
+  await a.tulis('c-kolam', 'catatan', kolam);
+  await a.setel(undefined, true);
+  const t = (await sambungkan(a)).access_token;
+  assert.equal(
+    (await alat(t, 'ubah_catatan', { id: 'c-kolam', cari: '\\*cat\\*\nwarna biru', ganti: 'cat\nwarna hijau' })).galat,
+    false,
+  );
+  const isi = JSON.parse((await a.tarik()).data[0].isi);
+  assert.deepEqual(
+    gelembung(isi).map(g => [g.id, g.w, g.teks]),
+    [
+      ['g1000000000000', 1e12, 'ide lama'],
+      ['g2000000000000', 2e12, 'beli cat\nwarna hijau'],
+      ['g3000000000000', 3e12, 'ide baru'],
+    ],
+  );
+});
+
 // ---------- protokol ----------
 test('tugas baru: bentuknya sama dengan buatan aplikasi, tidak menggandakan, dan tidak ikut membuka bacaan', async () => {
   const a = await akunBaru();
@@ -689,6 +818,7 @@ test('protokol lama: initialize, pemberitahuan, dan metode yang tidak ada', asyn
       ['baca_catatan', true],
       ['lihat_terbaru', true],
       ['tambah_catatan', false],
+      ['ubah_catatan', false],
       ['tambah_tugas', false],
     ],
   );

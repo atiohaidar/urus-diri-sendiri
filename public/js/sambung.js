@@ -79,7 +79,7 @@ export function bukaSambung() {
   const guna = el(
     'p',
     {},
-    'Dari obrolan di Claude, kamu bisa mencari dan membaca catatanmu, atau minta disimpan jadi catatan atau tugas baru. Memakai langganan Claude yang sudah kamu punya.',
+    'Dari obrolan di Claude, kamu bisa mencari dan membaca catatanmu, minta disimpan jadi catatan atau tugas baru, atau minta catatanmu diubah kalau kamu izinkan. Memakai langganan Claude yang sudah kamu punya.',
   );
 
   if (!simpanan.meta.akun || status.kode === 'masuk') {
@@ -163,14 +163,14 @@ export function bukaSambung() {
     );
   }
 
-  function gambar({ daftar, hari }) {
+  function gambar({ daftar, hari, ubah }) {
     const ada = daftar.length > 0;
-    const gantiHari = async e => {
+    const sakelar = nama => async e => {
       const kotak = e.target;
       const mau = kotak.checked;
       kotak.disabled = true;
-      if (await ambil(() => kirimJson('/api/sambungan', { hari: mau }))) {
-        wadah.querySelector('#sambung-hari').focus();
+      if (await ambil(() => kirimJson('/api/sambungan', { [nama]: mau }))) {
+        wadah.querySelector('#sambung-' + nama).focus();
       } else {
         kotak.checked = !mau;
         kotak.disabled = false;
@@ -199,17 +199,33 @@ export function bukaSambung() {
       el(
         'label',
         { class: 'pilih' },
-        el('input', { type: 'checkbox', id: 'sambung-hari', checked: hari, onchange: gantiHari }),
+        el('input', { type: 'checkbox', id: 'sambung-hari', checked: hari, onchange: sakelar('hari') }),
         'Cerita harian, tugas, dan rutin juga boleh dibaca',
       ),
       el(
         'p',
         {},
         el('b', {}, 'Tidak pernah dibaca:'),
-        ' catatan terkunci, isi Sampah, foto, dan yang ditandai “Jangan dibaca AI”. Claude juga tidak bisa mengubah atau menghapus apa pun.',
+        ' catatan terkunci, isi Sampah, foto, dan yang ditandai “Jangan dibaca AI”.',
       ),
       el('button', { type: 'button', class: 'garis', onclick: pilihRahasia }, 'Pilih catatan yang rahasia'),
     );
-    wadah.replaceChildren(...[kepala, el('section', {}, guna), tersambung, cara, boleh].filter(Boolean));
+    const mengubah = el(
+      'section',
+      {},
+      el('h2', {}, 'Yang boleh diubah'),
+      el(
+        'label',
+        { class: 'pilih' },
+        el('input', { type: 'checkbox', id: 'sambung-ubah', checked: ubah, onchange: sakelar('ubah') }),
+        'Catatan yang sudah ada boleh diubah',
+      ),
+      el(
+        'p',
+        {},
+        'Berlaku untuk semua yang tersambung. Yang tidak boleh dibaca juga tidak bisa diubah. Claude tidak bisa menghapus catatan, atau mengubah tugas, rutin, dan cerita harian.',
+      ),
+    );
+    wadah.replaceChildren(...[kepala, el('section', {}, guna), tersambung, cara, boleh, mengubah].filter(Boolean));
   }
 }

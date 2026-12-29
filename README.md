@@ -71,7 +71,7 @@ Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu
 
 ### Sambungkan ke Claude
 
-Claude bisa mencari, membaca, serta menambah catatan dan tugas langsung dari obrolannya, memakai langganan Claude yang sudah ada. Butuh akun Urus Diri dan catatan yang sudah tersinkron.
+Claude bisa mencari, membaca, serta menambah catatan dan tugas langsung dari obrolannya, dan mengubah catatan kalau diizinkan, memakai langganan Claude yang sudah ada. Butuh akun Urus Diri dan catatan yang sudah tersinkron.
 
 1. Di Urus Diri, buka Pengaturan → Sambungkan ke Claude, lalu ketuk **Salin alamat**. Alamatnya `https://urus-diri-sendiri.pages.dev/api/mcp`.
 2. Di [claude.ai](https://claude.ai) lewat browser, buka halaman Connectors, pilih **Add**, lalu **Add custom connector**. Tempel alamatnya, simpan, lalu pilih **Connect**.
@@ -86,7 +86,8 @@ claude mcp add --transport http urus-diri https://urus-diri-sendiri.pages.dev/ap
 
 Lalu ketik `/mcp` di dalamnya untuk masuk dan memberi izin.
 
-- **Yang boleh:** mencari, membaca, serta menambah catatan dan tugas baru. Tidak ada alat untuk mengubah atau menghapus.
+- **Yang boleh:** mencari, membaca, serta menambah catatan dan tugas baru. Tidak ada alat untuk menghapus catatan atau mengubah tugas.
+- **Mengubah catatan** (`ubah_catatan`) mati sampai "Catatan yang sudah ada boleh diubah" dinyalakan di layar yang sama. Sakelarnya disimpan di akun dan berlaku untuk semua sambungan. Yang diganti satu potongan, bukan seluruh isinya, dan foto tidak bisa ikut terbuang. Kalau perangkat menulis di saat yang sama, servernya membaca ulang dulu, jadi tidak ada yang tertimpa.
 - **Yang tidak pernah keluar:** catatan terkunci (termasuk judul dan keberadaannya), isi Sampah, foto, serta yang ditandai "Jangan dibaca AI". Aturannya satu dengan AI di dalam aplikasi, `boleh()` di `public/js/ai-data.js`, tapi dijalankan di server.
 - **Cerita harian, tugas, dan rutin** mati sampai dinyalakan di layar yang sama. Sakelarnya disimpan di akun dan berlaku untuk semua sambungan.
 - **Tugas baru** bisa diberi tanggal, jam, dan pengingat, juga saat sakelar di atas mati, karena menambah tidak ikut membaca. HP mengambil tugas baru sendiri kira-kira tiap empat jam, jadi pengingat yang waktunya dekat baru pasti berbunyi kalau Urus Diri dibuka dulu di HP.
@@ -94,7 +95,7 @@ Lalu ketik `/mcp` di dalamnya untuk masuk dan memberi izin.
 - **Yang dibaca adalah salinan di server.** Kunci atau tanda yang dipasang selagi offline baru berlaku sesudah tersinkron. Yang sudah telanjur dibaca Claude tetap ada di obrolannya.
 - **Memutus** lewat tombol Putuskan di layar yang sama, langsung berlaku. Mengganti atau memulihkan kata sandi juga memutus semuanya.
 
-Untuk yang mengurus kodenya: alamatnya server MCP (Streamable HTTP, versi 2026-07-28, 2025-11-25, dan 2025-06-18) dengan OAuth 2.1 dan PKCE. Aplikasi AI dikenali lewat dokumen klien (CIMD) atau pendaftaran otomatis. Token akses berlaku 1 jam, token segar 60 hari dan berganti tiap dipakai, dan yang disimpan hanya hash-nya. Halaman izinnya sengaja di bawah `/api/`, karena jalur lain dijawab service worker dengan halaman utama. Catatan baru masuk lewat `tulisRekaman`, jalan yang sama dengan sinkron biasa.
+Untuk yang mengurus kodenya: alamatnya server MCP (Streamable HTTP, versi 2026-07-28, 2025-11-25, dan 2025-06-18) dengan OAuth 2.1 dan PKCE. Aplikasi AI dikenali lewat dokumen klien (CIMD) atau pendaftaran otomatis. Token akses berlaku 1 jam, token segar 60 hari dan berganti tiap dipakai, dan yang disimpan hanya hash-nya. Halaman izinnya sengaja di bawah `/api/`, karena jalur lain dijawab service worker dengan halaman utama. Catatan baru dan perubahannya masuk lewat `tulisRekaman`, jalan yang sama dengan sinkron biasa.
 
 ### Tulisan tanpa akun
 

@@ -127,13 +127,14 @@ ${peminta(minta)}
 <ul>
 <li>Mencari dan membaca catatanmu, termasuk Kolam ide</li>
 <li>Menambah catatan dan tugas baru</li>
+${akun.ubah ? '<li>Mengubah isi catatanmu (kamu nyalakan di Pengaturan)</li>' : ''}
 ${akun.hari ? '<li>Membaca cerita harian, tugas, dan rutin (kamu nyalakan di Pengaturan)</li>' : ''}
 </ul>
 </section>
 <section>
 <h2>Yang tidak bisa</h2>
 <ul>
-<li>Mengubah atau menghapus catatan dan tugas</li>
+<li>${akun.ubah ? 'Menghapus catatan, dan mengubah atau menghapus tugas' : 'Mengubah atau menghapus catatan dan tugas'}</li>
 <li>Melihat catatan terkunci, isi Sampah, foto, dan yang ditandai “Jangan dibaca AI”</li>
 ${akun.hari ? '' : '<li>Membaca cerita harian, tugas, dan rutin</li>'}
 </ul>

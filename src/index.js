@@ -7,6 +7,7 @@
 
 import {
   enc,
+  MAKS_ISI,
   acak,
   sha,
   Galat,
@@ -27,7 +28,6 @@ const HARI = 86400_000;
 const UMUR_SESI = 90 * HARI;
 const JENIS = new Set(['catatan', 'folder', 'tugas', 'rutin', 'hari']);
 const MAKS_KIRIM = 1_800_000; // batas satu nilai di D1 adalah 2 MB
-const MAKS_ISI = 900_000;
 const MAKS_FOTO = 600_000;
 const AMBIL = 200;
 

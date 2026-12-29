@@ -273,7 +273,7 @@ async function siapaDiSini(req, env) {
     const r =
       token &&
       (await env.DB.prepare(
-        'SELECT a.id, a.email, a.ai_hari AS hari FROM sesi s JOIN akun a ON a.id = s.akun WHERE s.token = ? AND s.sampai > ?',
+        'SELECT a.id, a.email, a.ai_hari AS hari, a.ai_ubah AS ubah FROM sesi s JOIN akun a ON a.id = s.akun WHERE s.token = ? AND s.sampai > ?',
       )
         .bind(await sha(token), Date.now())
         .first());
@@ -528,7 +528,7 @@ export async function pemilikToken(req, env) {
   if (!token) return null;
   const r = await env.DB.prepare(
     `
-    SELECT s.id, s.akun, s.dipakai, a.ai_hari AS hari FROM sambungan_token t
+    SELECT s.id, s.akun, s.dipakai, a.ai_hari AS hari, a.ai_ubah AS ubah FROM sambungan_token t
     JOIN sambungan s ON s.id = t.sambungan JOIN akun a ON a.id = s.akun
     WHERE t.token = ? AND t.jenis = 'akses' AND t.sampai > ?`,
   )
@@ -547,19 +547,24 @@ export async function sambungan(req, env, akun, id) {
   if (req.method === 'DELETE') {
     await env.DB.prepare('DELETE FROM sambungan WHERE id = ? AND akun = ?').bind(id, akun.id).run();
   } else if (req.method === 'POST') {
-    const { hari } = await bacaJson(req);
-    if (typeof hari !== 'boolean') throw new Galat(400, 'Kiriman tidak terbaca.');
-    await env.DB.prepare('UPDATE akun SET ai_hari = ? WHERE id = ?')
-      .bind(hari ? 1 : 0, akun.id)
+    // Boleh salah satu saja; yang tidak dikirim tidak berubah.
+    const { hari, ubah } = await bacaJson(req);
+    const sah = v => v === undefined || typeof v === 'boolean';
+    if (!sah(hari) || !sah(ubah) || (hari === undefined && ubah === undefined))
+      throw new Galat(400, 'Kiriman tidak terbaca.');
+    const angka = v => (v === undefined ? null : +v);
+    await env.DB.prepare('UPDATE akun SET ai_hari = coalesce(?, ai_hari), ai_ubah = coalesce(?, ai_ubah) WHERE id = ?')
+      .bind(angka(hari), angka(ubah), akun.id)
       .run();
   }
   const [a, s] = await env.DB.batch([
-    env.DB.prepare('SELECT ai_hari AS hari FROM akun WHERE id = ?').bind(akun.id),
+    env.DB.prepare('SELECT ai_hari AS hari, ai_ubah AS ubah FROM akun WHERE id = ?').bind(akun.id),
     // Yang izinnya diberikan tapi tidak pernah jadi dipakai aplikasinya tidak ikut ditampilkan.
     env.DB.prepare(
       `SELECT id, nama, situs, dibuat, dipakai FROM sambungan s WHERE akun = ?
       AND EXISTS (SELECT 1 FROM sambungan_token t WHERE t.sambungan = s.id AND t.jenis = 'segar' AND t.sampai > ?) ORDER BY dibuat DESC`,
     ).bind(akun.id, Date.now()),
   ]);
-  return json({ alamat: alamatMcp(new URL(req.url).origin), hari: !!a.results[0].hari, daftar: s.results });
+  const { hari, ubah } = a.results[0];
+  return json({ alamat: alamatMcp(new URL(req.url).origin), hari: !!hari, ubah: !!ubah, daftar: s.results });
 }

@@ -1,6 +1,7 @@
 // Pembantu server yang dipakai bersama oleh akun, sinkron, dan sambungan AI. Tanpa pustaka.
 
 export const enc = new TextEncoder();
+export const MAKS_ISI = 900_000; // satu rekaman, dalam bita
 export const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const dariB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export const acak = n =>
