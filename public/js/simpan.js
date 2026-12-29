@@ -10,6 +10,9 @@ export const meta = { akun: null, sampai: 0, titip: 0 };
 
 const pendengar = new Set();
 export const saatUbah = f => { pendengar.add(f); return () => pendengar.delete(f); };
+/** Setelan yang hanya ada di perangkat ini. Tidak ikut sinkron maupun cadangan, dan terhapus saat keluar akun. */
+export const bacaMeta = k => transaksi(['meta'], 'readonly', (m, balas) => { m.get(k).onsuccess = e => balas(e.target.result); });
+export const tulisMeta = (k, v) => transaksi(['meta'], 'readwrite', m => { if (v === undefined) m.delete(k); else m.put(v, k); });
 const siarkan = (ids, asal) => pendengar.forEach(f => f(ids, asal));
 
 const kanal = 'BroadcastChannel' in self ? new BroadcastChannel('urus-diri') : null;
@@ -123,7 +126,7 @@ export async function tulis(id, jenis, isi, lihat = semua.get(id)?.isi) {
       rek.get(id).onsuccess = e => {
         const r = e.target.result || { id, jenis, rev: 0 };
         const baru = r.isi && !r.hapus && kanon(r.isi) !== kanon(lihat) ? gabungIsi(lihat, isi, r.isi) : isi;
-        if (!r.kotor) { r.dasar = r.isi || null; r.terkirim = null; }
+        if (!r.kotor) { r.dasar = r.isi || null; r.terkirim = null; delete r.lama; }
         const v = jenis === 'catatan' && perluVersi(id, r.isi, baru);
         if (v) taruhVersi(ver, id, v);
         if (baru.kunci) buangVersi(ver, id);                  // jangan tinggalkan isi lama yang terbaca
@@ -175,14 +178,21 @@ export function siapKirim(maksJumlah = 100, maksHuruf = 500_000) {
       if (isi && new Blob([isi]).size > MAKS_ISI) return c.continue();   // jangan sampai menahan yang lain
       huruf += isi?.length || 0;
       if (paket.length && (huruf > maksHuruf || paket.length >= maksJumlah)) return;
+      // Paket sebelumnya belum ada jawabannya dan mungkin sampai (Android menitipkannya ke aplikasi): tetap diingat.
+      if (r.terkirim && r.terkirim !== isi) r.lama = [...(r.lama || []), { isi: r.terkirim, kode: r.kode }].slice(-5);
+      if (!isi || r.terkirim !== isi || !r.kode) r.kode = idBaru('').slice(-7);   // kiriman yang sama persis tetap berkode sama
       r.terkirim = isi;
-      r.kode = idBaru('').slice(-7);
       c.update(r);
       paket.push({ id: r.id, jenis: r.jenis, isi, hapus: !!r.hapus, dasar: r.rev, kode: r.kode });
       c.continue();
     };
   });
 }
+
+/** Catatan baru ini mungkin sudah telanjur dikirim aplikasi Android dengan `kode` itu, tapi jawabannya hilang. */
+export const mungkinTerkirim = (id, isi, kode) => transaksi(['rekaman'], 'readwrite', rek => {
+  rek.get(id).onsuccess = e => { const r = e.target.result; if (r?.kotor && !r.rev) rek.put({ ...r, lama: [{ isi: kanon(isi), kode }, ...(r.lama || [])] }); };
+});
 
 /** Server menerima kiriman. Kalau sementara itu isinya berubah lagi, tetap ditandai belum terkirim. */
 export async function sudahKirim(paket, terima) {
@@ -191,7 +201,7 @@ export async function sudahKirim(paket, terima) {
     rek.get(p.id).onsuccess = e => {
       const r = e.target.result;
       if (!r || r.rev >= rev.get(p.id)) return;
-      r.rev = rev.get(p.id);
+      r.rev = rev.get(p.id); delete r.lama;
       if ((r.hapus ? null : kanon(r.isi)) === p.isi) {
         if (r.hapus) return rek.delete(r.id);
         delete r.kotor; delete r.dasar; delete r.terkirim; delete r.kode;
@@ -218,6 +228,8 @@ export async function terima(baris, akunId, sampai) {
         if (r && r.rev >= b.rev) return;                      // kiriman kita sendiri
         const isi = b.hapus ? null : JSON.parse(b.isi);
         const bersih = { id: b.id, jenis: b.jenis, isi, rev: b.rev };
+        // Kiriman kita yang sampai tapi jawabannya hilang, juga kalau sesudahnya perangkat lain sudah menulis lagi di atasnya.
+        const jejak = (b.jejak || '').split(','), sampaiSana = r?.kotor && [...(r.lama || []), { isi: r.terkirim, kode: r.kode }].reverse().find(k => k.isi && (k.isi === b.isi || k.kode && jejak.includes(k.kode)));
         const v = b.jenis === 'catatan' && isi && perluVersi(b.id, r?.isi, isi);
         if (v) taruhVersi(ver, b.id, v);
         if (isi?.kunci) buangVersi(ver, b.id);
@@ -225,18 +237,15 @@ export async function terima(baris, akunId, sampai) {
           if (b.hapus) { if (!r) return; rek.delete(b.id); } else rek.put(bersih);
         } else if (b.hapus) {
           if (r.hapus) rek.delete(b.id);
-          else return rek.put({ ...r, rev: b.rev, dasar: null, terkirim: null });  // masih ditulis di sini: hidup lagi
+          else return rek.put({ ...r, rev: b.rev, dasar: null, terkirim: null, lama: undefined });  // masih ditulis di sini: hidup lagi
         } else if (r.hapus) {
-          if (r.terkirim === null && kanon(r.dasar) === b.isi) return rek.put({ ...r, rev: b.rev });
+          if (r.terkirim === null && kanon(r.dasar) === b.isi || sampaiSana?.isi === b.isi) return rek.put({ ...r, rev: b.rev, dasar: isi, terkirim: null, lama: undefined });
           rek.put(bersih);                                    // disunting di tempat lain: batal dihapus
         } else {
-          // Jawaban server sempat hilang padahal kiriman kita sampai: dasarnya adalah kiriman itu,
-          // juga kalau sesudahnya perangkat lain sudah menulis lagi di atasnya.
-          const sampaiSana = r.terkirim && (r.terkirim === b.isi || r.kode && (b.jejak || '').split(',').includes(r.kode));
-          const dasar = sampaiSana ? JSON.parse(r.terkirim) : r.dasar;
+          const dasar = sampaiSana ? JSON.parse(sampaiSana.isi) : r.dasar;
           const jadi = gabungIsi(dasar, r.isi, isi);
           if (kanon(jadi) === b.isi) rek.put(bersih);
-          else rek.put({ ...r, isi: jadi, rev: b.rev, dasar: isi, terkirim: null, kotor: 1 });
+          else rek.put({ ...r, isi: jadi, rev: b.rev, dasar: isi, terkirim: null, lama: undefined, kotor: 1 });
         }
         ids.push(b.id);
       };
@@ -264,7 +273,7 @@ export async function ulangDariAwal() {
   await transaksi(['rekaman', 'foto', 'meta'], 'readwrite', (rek, foto, m) => {
     m.put(0, 'sampai');
     const kotori = lebih => e => { const c = e.target.result; if (!c) return; c.update({ ...c.value, kotor: 1, ...lebih }); c.continue(); };
-    rek.openCursor().onsuccess = kotori({ rev: 0, dasar: null, terkirim: null });
+    rek.openCursor().onsuccess = kotori({ rev: 0, dasar: null, terkirim: null, lama: undefined });
     foto.openCursor().onsuccess = kotori({});
   });
   meta.sampai = 0;
@@ -278,6 +287,7 @@ export async function kosongkan() {
       const d = e.target.result;
       if (!d) return;
       d.rekaman.forEach(r => rek.put(r)); d.foto.forEach(f => foto.put(f)); d.versi.forEach(v => ver.put(v));
+      if (d.ai) m.put(d.ai, 'ai');
       titip.clear();
     };
   });
@@ -293,8 +303,10 @@ export const jumlahTulisan = () => [...semua.values()].filter(({ id, jenis, isi 
 /** Pisahkan semua tulisan tanpa akun, supaya tidak ikut ke akun yang akan masuk. Kembali sendiri setelah akun itu keluar. */
 export async function titipkan() {
   const jumlah = jumlahTulisan();
-  await transaksi(['rekaman', 'foto', 'versi', 'titipan'], 'readwrite', (rek, foto, ver, titip) => {
+  await transaksi(['rekaman', 'foto', 'versi', 'titipan', 'meta'], 'readwrite', (rek, foto, ver, titip, m) => {
     const d = { jumlah }, ambil = { rekaman: rek, foto, versi: ver };
+    // Kunci AI milik orang yang menulis tanpa akun, jadi ikut disisihkan. Dibaca lebih dulu daripada yang lain.
+    m.get('ai').onsuccess = e => { if (e.target.result) d.ai = e.target.result; m.delete('ai'); };
     for (const [nama, toko] of Object.entries(ambil)) toko.getAll().onsuccess = e => {
       d[nama] = e.target.result; toko.clear();
       if (d.rekaman && d.foto && d.versi) titip.put(d, 'data');
@@ -311,6 +323,7 @@ export async function bawaTitipan() {
   if (!d) return;
   for (const f of d.foto) await transaksi(['foto'], 'readwrite', t => { t.put({ ...f, kotor: 1 }); });
   for (const r of d.rekaman) if (r.isi && !r.hapus && !(r.id === 'c-selamat-datang' && r.isi.dibuat === r.isi.diubah)) await tulis(r.id, r.jenis, r.isi, null);
+  if (d.ai && !await bacaMeta('ai')) await tulisMeta('ai', d.ai);
   await transaksi(['titipan'], 'readwrite', t => { t.clear(); });
   meta.titip = 0;
 }
@@ -320,7 +333,7 @@ export async function satukanFolder() {
   for (const baru of f.filter(r => !r.rev)) {
     const ada = f.find(r => r.rev && nama(r) === nama(baru));
     if (!ada) continue;
-    for (const c of [...semua.values()]) if (c.isi.folder === baru.id) await tulis(c.id, c.jenis, { ...c.isi, folder: ada.id });
+    for (const c of [...semua.values()]) if (c.isi.folder === baru.id) await tulis(c.id, c.jenis, { ...c.isi, folder: ada.id, ...(baru.isi.tanpaAi && { tanpaAi: 1 }) });
     await hapus([baru.id]);
   }
 }

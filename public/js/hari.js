@@ -1,26 +1,17 @@
-// Halaman "Hari ini": tugas, rutin, dan Check-in Maghrib. Satu halaman per tanggal.
+// Halaman "Hari ini": tugas, rutin, dan cerita harian. Satu halaman per tanggal.
 import { semua, tulis, hapus, idBaru, saatUbah } from './simpan.js';
-import { catatanBaru, simpanGambar, terakhir } from './catatan.js';
+import { catatanBaru, terakhir } from './catatan.js';
 import { status, saatStatus } from './sinkron.js';
-import { bukaRiwayat, gambarFoto, idFoto, terisi } from './riwayat.js';
-import { Naskah } from './naskah.js';
+import { siapkanCerita, bukaCerita, tutupCerita, gambarCerita, simpanCerita, samakanCerita, ukurCerita, sedangCerita } from './cerita.js';
+import { terjadwal } from './tanggal.js';
 import { $, el, ikon, tgl, dariTgl, geser, fmt, dialog, tanya, kabar } from './ui.js';
 
 const panjang = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), tahun = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'], URUT = [1, 2, 3, 4, 5, 6, 0];
-const TANYA = [
-  ['berhasil', 'Kemenangan hari ini', 'Apa yang kamu syukuri?'],
-  ['hambatan', 'Hambatan', 'Apa yang menahanmu?'],
-  ['besok', 'Satu perubahan kecil', 'Apa yang 1% lebih baik?'],
-];
-const ALASAN = ['Malas', 'Lelah', 'Sakit', 'Sibuk', 'Distraksi'], MAKS_FOTO = 3, JAM_CEKIN = 17;
-
-let tandaiAlasan = () => {}, hari = tgl(), naskah = null, kolom = {}, terbuka = false;
+let hari = tgl(), terbuka = false;
 const idHari = h => 'hari-' + h;
 const isiHari = h => semua.get(idHari(h))?.isi || {};
 const jenis = j => [...semua.values()].filter(r => r.jenis === j);
-
-const terjadwal = (isi, h) => h >= isi.mulai && !(isi.arsip && h >= isi.arsip) && (!isi.hari?.length || isi.hari.includes(dariTgl(h).getDay()));
 
 /** Berapa kali berturut-turut dijalankan. Hari ini yang belum dicentang tidak memutusnya. */
 function beruntun(r, h) {
@@ -44,43 +35,8 @@ function centang(id, label, on, saat, ...ekor) {
   return el('li', {}, el('label', {}, c, el('span', {}, label)), ...ekor);
 }
 
-/** Sesudah jam 17, ajak menutup hari. */
-const waktunya = () => hari === tgl() && new Date().getHours() >= JAM_CEKIN && localStorage.cekin !== 'sembunyi';
-const jam = fmt({ hour: '2-digit', minute: '2-digit' }), pendek = fmt({ weekday: 'short', day: 'numeric' });
+const pendek = fmt({ weekday: 'short', day: 'numeric' });
 const namaPendek = h => { const k = tgl(); return h === k ? 'Hari ini' : h === geser(k, 1) ? 'Besok' : h === geser(k, -1) ? 'Kemarin' : pendek(dariTgl(h)); };
-
-function gambarCekin(tugas, rutin, cek) {
-  const depan = hari > tgl(), sudah = terisi(isiHari(hari));
-  $('#h-cekin').hidden = depan || localStorage.cekin === 'sembunyi';
-  // Tetap di tempat sesudah diisi, supaya halaman tidak melompat selagi menulis dan jelas sudah selesai.
-  $('#h-ajak').hidden = !waktunya() || $('#h-cekin').hidden;
-  $('#h-ajak').toggleAttribute('data-sudah', sudah);
-  $('#h-ajak span').replaceChildren(el('b', {}, sudah ? 'Check-in hari ini sudah tersimpan' : 'Check-in Maghrib'), sudah ? 'Masih bisa ditambah kapan saja.' : 'Luangkan waktu sebentar untuk menutup harimu.');
-  $('#h-simpan').textContent = sudah ? 'Tersimpan otomatis, ' + jam(new Date(isiHari(hari).diubah || Date.now())) : 'Tidak perlu menekan simpan. Isi seperlunya saja.';
-  const selesai = tugas.filter(r => r.isi.selesai).length, jalan = rutin.filter(r => cek[r.id]).length;
-  $('#h-capaian').textContent = [tugas.length && `${selesai} dari ${tugas.length} tugas`, rutin.length && `${jalan} dari ${rutin.length} rutin`].filter(Boolean).join(' dan ') + ' selesai.';
-  $('#h-capaian').hidden = !tugas.length && !rutin.length;
-  $('#h-rencana').replaceChildren(...jenis('tugas').filter(r => r.isi.tanggal === geser(hari, 1)).sort((a, b) => a.isi.dibuat - b.isi.dibuat).map(r =>
-    el('li', {}, el('span', {}, r.isi.teks), el('button', { type: 'button', class: 'ikon-btn', 'aria-label': 'Ubah prioritas ' + r.isi.teks, onclick: () => ubahTugas(r.id) }, ikon('lain')))));
-  const foto = idFoto(isiHari(hari)), wadah = $('#h-foto');
-  if (wadah.dataset.isi !== hari + foto) {
-    wadah.dataset.isi = hari + foto;
-    wadah.replaceChildren(...foto.map(id => el('button', { type: 'button', 'aria-label': 'Lihat foto', onclick: () => lihatFoto(id) }, gambarFoto(id))));
-  }
-  $('#h-foto-tambah').hidden = foto.length >= MAKS_FOTO;
-}
-const ubahFoto = (h, f) => { const isi = isiHari(h), foto = { ...isi.foto }; f(foto); return tulis(idHari(h), 'hari', { ...isi, foto }); };
-function lihatFoto(id) {
-  const h = hari, d = dialog('lihat-foto', [gambarFoto(id), el('div', { class: 'tombol' },
-    el('button', { type: 'button', class: 'polos bahaya', onclick: () => { d.close(); ubahFoto(h, f => { delete f[id]; }); kabar('Foto dilepas.', 'Urungkan', () => ubahFoto(h, f => { f[id] = 1; })); } }, 'Buang'),
-    el('span', { class: 'sela' }), el('button', { type: 'button', class: 'garis', onclick: () => d.close() }, 'Tutup'))]);
-}
-async function tambahFoto(files) {
-  const h = hari, sisa = MAKS_FOTO - idFoto(isiHari(h)).length;
-  if (files.length > sisa) kabar(`Paling banyak ${MAKS_FOTO} foto per hari.`);
-  const id = await simpanGambar(files.slice(0, sisa));
-  if (id.length) await ubahFoto(h, f => id.forEach(i => { f[i] = 1; }));
-}
 
 function gambar() {
   const wadah = $('#hari');
@@ -114,7 +70,7 @@ function gambar() {
     el('button', { type: 'button', class: 'ikon-btn', 'aria-label': 'Ubah rutin ' + r.isi.nama, onclick: () => ubahRutin(r.id) }, ikon('lain')));
   }));
   $('#h-rutin-kosong').hidden = rutin.length > 0;
-  gambarCekin(tugas, rutin, cek);
+  gambarCerita();
   const kartu = hari === kini ? terakhir(3) : [];
   $('#h-terakhir').replaceChildren(...kartu); $('#h-bagian-catatan').hidden = !kartu.length;
   $('#baru-cepat').hidden = hari !== kini;
@@ -162,50 +118,24 @@ function ubahRutin(id) {
   if (!lama) nama.focus();
 }
 
-const setinggiIsi = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
-
-export function bukaHari(h) {
+export function bukaHari(h, penuh = false) {
   tutupHari();
   terbuka = true; hari = h || tgl();
   $('#hari').hidden = false; $('#hari').scrollTop = 0;
-  const pasang = isi => { for (const [k] of TANYA) if (kolom[k].value !== (isi[k] || '')) { const t = kolom[k], p = t.selectionStart; t.value = isi[k] || ''; if (document.activeElement === t) t.setSelectionRange(p, p); setinggiIsi(t); } tandaiAlasan(); };
-  naskah = new Naskah({
-    id: idHari(hari), jenis: 'hari',
-    baca: () => Object.fromEntries(TANYA.map(([k]) => [k, kolom[k].value]).filter(([k, v]) => v || naskah?.lihat[k])),
-    pasang, sibuk: () => Object.values(kolom).some(t => t.susun),
-  });
-  pasang(naskah.lihat);
-  Object.values(kolom).forEach(setinggiIsi); tandaiAlasan();
-  $('#h-tugas-baru').value = $('#h-rencana-baru').value = '';
+  bukaCerita(hari, penuh);
+  $('#h-tugas-baru').value = '';
   gambar();
 }
 export function tutupHari() {
   if (!terbuka) return;
-  terbuka = false; naskah.simpan(); naskah.tutup = true; $('#hari').hidden = true;
+  terbuka = false; tutupCerita(); $('#hari').hidden = true;
 }
 const ke = h => { location.replace(h === tgl() ? '#/hari' : '#/hari/' + h); };
 
 export function siapkanHari() {
   const tugasBaru = el('input', { type: 'text', id: 'h-tugas-baru', placeholder: 'Tambah tugas', maxlength: '500', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Tambah tugas' });
   const pilihTanggal = el('input', { type: 'date', 'aria-label': 'Pilih tanggal', tabindex: '-1', onchange: e => e.target.value && ke(e.target.value) });
-  const rencanaBaru = el('input', { type: 'text', id: 'h-rencana-baru', placeholder: 'Tugas paling penting besok', maxlength: '500', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Tambah prioritas besok' });
-  const pilihFoto = el('input', { type: 'file', id: 'h-foto-pilih', accept: 'image/*', multiple: true, hidden: true, onchange: e => { tambahFoto([...e.target.files]); e.target.value = ''; } });
-  const tanyaan = Object.fromEntries(TANYA.map(([k, t, contoh]) => {
-    const a = el('textarea', { rows: '1', id: 'h-' + k, maxlength: '20000', placeholder: contoh });
-    a.addEventListener('input', () => { setinggiIsi(a); naskah.ketik(); tandaiAlasan(); });
-    a.addEventListener('compositionstart', () => { a.susun = true; });
-    a.addEventListener('compositionend', () => { a.susun = false; naskah.samakan(); });
-    kolom[k] = a;
-    return [k, el('label', {}, t, a)];
-  }));
-  const kata = teks => new RegExp(`(^|[,.\\s]\\s*)${teks}(?=$|[,.\\s])`, 'i');
-  // Ditekan lagi, alasannya dilepas.
-  const alasan = teks => {
-    const a = kolom.hambatan, v = a.value;
-    a.value = kata(teks).test(v) ? v.replace(kata(teks), '').replace(/^[,\s]+/, '') : v.trim() ? v.trimEnd() + ', ' + teks.toLowerCase() : teks;
-    a.dispatchEvent(new Event('input'));
-  };
-  tandaiAlasan = () => document.querySelectorAll('.alasan button').forEach(b => b.setAttribute('aria-pressed', String(kata(b.textContent).test(kolom.hambatan.value))));
+  siapkanCerita();
   $('#hari').append(el('div', { class: 'hari-isi' },
     el('header', { class: 'hari-kepala' },
       el('button', { type: 'button', class: 'hari-judul', 'aria-label': 'Pilih tanggal', onclick: () => { pilihTanggal.value = hari; try { pilihTanggal.showPicker(); } catch { pilihTanggal.focus(); } } }, el('h1', { id: 'h-nama' }), el('span', { id: 'h-tanggal' }), pilihTanggal),
@@ -214,9 +144,8 @@ export function siapkanHari() {
         el('button', { type: 'button', id: 'h-lalu', onclick: () => ke(geser(hari, -1)) }, ikon('kembali'), el('span')),
         el('button', { type: 'button', id: 'h-kini', onclick: () => ke(tgl()) }, 'Hari ini'),
         el('button', { type: 'button', id: 'h-nanti', onclick: () => ke(geser(hari, 1)) }, el('span'), ikon('lanjut')))),
+    el('div', { id: 'h-cerita-atas' }),
     el('button', { type: 'button', class: 'tulis-cepat', id: 'baru-cepat', onclick: catatanBaru }, ikon('tulis'), 'Tulis catatan'),
-    el('button', { type: 'button', class: 'ajak', id: 'h-ajak', hidden: true, onclick: () => { $('#h-cekin').scrollIntoView({ block: 'start' }); kolom.berhasil.focus({ preventScroll: true }); } },
-      el('span'), ikon('lanjut')),
     el('p', { class: 'niat', id: 'h-kecil', hidden: true }),
     el('div', { id: 'h-bagian-catatan', class: 'terakhir' }, el('div', { class: 'judul-baris' }, el('h2', {}, 'Catatan terakhir'), el('a', { class: 'polos', href: '#/catatan' }, 'Lihat semua')), el('div', { id: 'h-terakhir' })),
     el('div', { class: 'aman', id: 'h-aman', hidden: true }, el('p', {}, el('b', {}, 'Sudah tersimpan, tapi baru di perangkat ini.'), ' Kalau hilang atau rusak, tulisanmu ikut hilang. Dengan akun, ada salinannya dan bisa dibuka dari laptop atau HP lain.'), el('div', { class: 'tombol kiri' }, el('a', { class: 'garis', href: '#/daftar' }, 'Buat akun'), el('a', { class: 'polos', href: '#/masuk' }, 'Masuk'))),
@@ -232,38 +161,20 @@ export function siapkanHari() {
       } }, ikon('tambah'), tugasBaru), el('p', { class: 'redup', id: 'h-tanpa-alarm' }, 'Muncul di Hari ini pada tanggalnya. Belum ada bunyi pengingat, jadi untuk yang penting pasang juga alarm HP.')),
     el('section', {}, el('div', { class: 'judul-baris' }, el('h2', {}, 'Rutin'), el('button', { type: 'button', class: 'polos', onclick: () => ubahRutin() }, 'Tambah')),
       el('ul', { class: 'cek', id: 'h-rutin' }), el('p', { class: 'redup', id: 'h-rutin-kosong' }, 'Hal yang ingin kamu lakukan berulang, misalnya olahraga atau baca buku.'))),
-    el('section', { class: 'cekin', id: 'h-cekin' },
-      el('div', { class: 'judul-baris' }, el('h2', {}, 'Check-in Maghrib'), el('button', { type: 'button', class: 'polos', onclick: () => { naskah.simpan(); bukaRiwayat(); } }, 'Riwayat')),
-      el('p', { class: 'redup' }, 'Catatan singkat untuk menutup hari, biasanya sesudah Maghrib: apa yang berhasil, apa yang menghambat, dan rencana besok.'),
-      el('p', { class: 'redup', id: 'h-simpan', role: 'status' }),
-      el('p', { class: 'redup', id: 'h-capaian' }),
-      tanyaan.berhasil, tanyaan.hambatan,
-      el('div', { class: 'alasan', role: 'group', 'aria-label': 'Tambah hambatan' }, ALASAN.map(t => el('button', { type: 'button', onclick: () => alasan(t) }, t))),
-      el('h3', {}, 'Prioritas besok', el('small', {}, 'Cukup tiga. Besok muncul di Tugas.')),
-      el('ol', { id: 'h-rencana' }),
-      el('form', { class: 'tambah', onsubmit: e => {
-        e.preventDefault();
-        const teks = rencanaBaru.value.trim(); if (!teks) return;
-        rencanaBaru.value = '';
-        tulis(idBaru('t'), 'tugas', { teks, tanggal: geser(hari, 1), selesai: null, dibuat: Date.now() });
-      } }, ikon('tambah'), rencanaBaru),
-      tanyaan.besok,
-      el('h3', {}, 'Foto hari ini', el('small', {}, 'Boleh kosong, paling banyak tiga.')),
-      el('div', { class: 'foto-baris' }, el('div', { class: 'foto-hari', id: 'h-foto' }), el('button', { type: 'button', class: 'garis', id: 'h-foto-tambah', onclick: () => pilihFoto.click() }, 'Tambah foto'), pilihFoto)))));
+    el('div', { id: 'h-cerita-bawah' }))));
   saatStatus(() => { if (terbuka) gambar(); });
   saatUbah(ids => {
     if (!terbuka) return;
-    if (ids.includes(idHari(hari))) naskah.samakan();
+    if (ids.includes(idHari(hari))) samakanCerita();
     gambar();
   });
   addEventListener('ubah-tampilan', gambar);
   let kini = tgl();
   // Lewat tengah malam selagi terbuka: pindah ke hari yang baru.
-  const cek = () => { if (tgl() !== kini) { const lama = kini; kini = tgl(); if (terbuka && hari === lama) bukaHari(); } else if (terbuka && $('#h-ajak').hidden === waktunya()) gambar(); };
+  const cek = () => { if (tgl() !== kini && !sedangCerita()) { const lama = kini; kini = tgl(); if (terbuka && hari === lama) bukaHari(); } else if (terbuka) gambarCerita(); };
   // Lebar layar atau huruf yang baru selesai dimuat mengubah jumlah baris.
-  const ukurUlang = () => { if (terbuka) Object.values(kolom).forEach(setinggiIsi); };
-  addEventListener('resize', ukurUlang); document.fonts?.addEventListener('loadingdone', ukurUlang);
+  addEventListener('resize', ukurCerita); document.fonts?.addEventListener('loadingdone', ukurCerita);
   setInterval(cek, 30_000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) naskah?.simpan(); else cek(); });
-  addEventListener('pagehide', () => naskah?.simpan());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) simpanCerita(); else cek(); });
+  addEventListener('pagehide', simpanCerita);
 }

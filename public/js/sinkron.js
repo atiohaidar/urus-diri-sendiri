@@ -153,6 +153,7 @@ export async function kirimDulu() {
 }
 
 export async function keluar() {
+  await s.tulisMeta('ai', undefined);                         // kunci AI tidak menunggu server
   // Server boleh tidak terjangkau; data di perangkat tetap harus bersih.
   await minta('/api/keluar', { method: 'POST' }).catch(() => { localStorage.keluarNanti = 1; });
   await kunci(() => s.kosongkan());

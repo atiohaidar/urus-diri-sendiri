@@ -48,14 +48,15 @@ object Alarm {
     private const val TERLAMBAT = 3 * 3600_000L        // HP mati saat waktunya: masih dikabari kalau belum lewat tiga jam
     private const val LAMA_BUNYI = 2 * 60_000L
 
-    /** Isian hari yang berarti pertanyaannya sudah dijawab. Pasangannya `terisi` di public/js/riwayat.js. */
-    private val TERISI = listOf("berhasil", "hambatan", "besok", "cerita")
+    /** Isian hari yang berarti pertanyaannya sudah dijawab. Pasangannya `terjawab` di public/js/cerita.js. */
+    private val TERISI = listOf("overall", "momen", "berhasil", "hambatan", "besok", "kerja")
+    private fun terjawab(isi: JSONObject) = TERISI.any { isi.optString(it).isNotBlank() } || (isi.optJSONObject("foto")?.length() ?: 0) > 0
 
     // ---------- data ----------
     private fun rencana(p: SharedPreferences): Rencana {
         val daftar = JSONArray(p.getString("rutin", "[]"))
         val rutin = if (!p.getBoolean("rutinNyala", false)) emptyList() else (0 until daftar.length()).mapNotNull { rutin(daftar.optJSONObject(it) ?: return@mapNotNull null) }
-        val kota = if (p.getBoolean("cekin", false)) Kota.cari(p.getString("kota", null)) else null
+        val kota = if (p.getBoolean("cekin", false) && p.getBoolean("cerita", true)) Kota.cari(p.getString("kota", null)) else null
         val cek = JSONObject(p.getString("cek", "{}")!!)
         val sudah = cek.optJSONArray("sudah") ?: JSONArray()
         return Rencana(rutin, kota, p.getInt("jeda", 0), cek.optString("tanggal"), (0 until sudah.length()).map { sudah.getString(it) }.toSet(), cek.optBoolean("terisi"), tunda(p))
@@ -101,14 +102,15 @@ object Alarm {
     }
 
     /** Data rutin dan centang terbaru dari layar web. */
-    @Synchronized fun dariWeb(c: Context, rutin: JSONArray, cek: JSONObject) {
-        ubah(c) { putString("rutin", rutin.toString()); putString("cek", cek.toString()) }
+    @Synchronized fun dariWeb(c: Context, rutin: JSONArray, cek: JSONObject, cerita: Boolean) {
+        ubah(c) { putString("rutin", rutin.toString()); putString("cek", cek.toString()); putBoolean("cerita", cerita) }
+        if (!cerita) c.getSystemService(NotificationManager::class.java).cancel("cekin", 1)
         sudahTakPerlu(c)
     }
     /** Hari ini sudah diceritakan atau dicentang di perangkat lain: pengingatnya tidak perlu muncul lagi. */
     @Synchronized fun hariDariServer(c: Context, tanggal: String, isi: JSONObject) {
         if (tanggal != LocalDate.now().toString()) return
-        val cek = JSONObject().put("tanggal", tanggal).put("sudah", isi.optJSONObject("cek")?.names() ?: JSONArray()).put("terisi", TERISI.any { isi.optString(it).isNotBlank() })
+        val cek = JSONObject().put("tanggal", tanggal).put("sudah", isi.optJSONObject("cek")?.names() ?: JSONArray()).put("terisi", terjawab(isi))
         ubah(c) { putString("cek", cek.toString()) }
         sudahTakPerlu(c)
     }
@@ -160,7 +162,7 @@ object Alarm {
     @Synchronized fun cukup(c: Context) {
         ubah(c) { putBoolean("cekin", false) }
         c.getSystemService(NotificationManager::class.java).cancel("cekin", 1)
-        android.widget.Toast.makeText(c, "Pertanyaan harian dimatikan. Bisa dinyalakan lagi di Pengaturan.", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(c, "Ajakan harian dimatikan. Bisa dinyalakan lagi di Pengaturan.", android.widget.Toast.LENGTH_LONG).show()
     }
     fun centang(c: Context) = JSONArray(Simpan.jadwal(c).getString("centang", "[]"))
     @Synchronized fun centangDiambil(c: Context, n: Int) {
@@ -189,7 +191,7 @@ object Alarm {
         val m = c.getSystemService(NotificationManager::class.java)
         fun buat(id: String, nama: String, penting: Int, f: NotificationChannel.() -> Unit = {}) = NotificationChannel(id, nama, penting).apply(f)
         m.createNotificationChannels(listOf(
-            buat("cekin", "Pertanyaan harian saat Maghrib", NotificationManager.IMPORTANCE_HIGH),
+            buat("cekin", "Cerita harian saat Maghrib", NotificationManager.IMPORTANCE_HIGH),
             buat("rutin", "Pengingat rutin", NotificationManager.IMPORTANCE_HIGH),
             buat("alarm", "Alarm rutin", NotificationManager.IMPORTANCE_HIGH) {
                 setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())

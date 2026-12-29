@@ -3,6 +3,8 @@ import { idFoto } from './riwayat.js';
 import * as s from './simpan.js';
 import { status, saatStatus, keluar, amankan, kirimDulu, jadwal } from './sinkron.js';
 import { bukaImpor } from './impor.js';
+import { aiNyala, olehAi, ringkasAi, bukaAturAi } from './ai-atur.js';
+import { caraCerita } from './cerita.js';
 import { $, el, dialog, tanya, kabar, tgl, fmt } from './ui.js';
 
 export const TEKS_STATUS = {
@@ -72,16 +74,20 @@ export function bukaAturan() {
           const t = e.currentTarget; t.disabled = true;
           const n = await kirimDulu(), nanti = s.meta.titip ? ` ${s.meta.titip} tulisan tanpa akun yang disimpan terpisah akan muncul lagi.` : '';
           t.disabled = false;
-          if (!await tanya('Keluar dari akun?', n ? `${n} perubahan BELUM terkirim ke server dan akan hilang. ${status.kode === 'masuk' ? 'Masuk lagi dulu' : 'Sambungkan internet dulu'} kalau masih dibutuhkan.` : 'Catatan akun ini dibersihkan dari perangkat ini. Salinannya aman di server.' + nanti, n ? 'Tetap keluar' : 'Keluar', n > 0)) return;
+          if (!await tanya('Keluar dari akun?', n ? `${n} perubahan BELUM terkirim ke server dan akan hilang. ${status.kode === 'masuk' ? 'Masuk lagi dulu' : 'Sambungkan internet dulu'} kalau masih dibutuhkan.` : 'Catatan akun ini dibersihkan dari perangkat ini. Salinannya aman di server.' + (aiNyala() ? ' Kunci API untuk AI juga dihapus.' : '') + nanti, n ? 'Tetap keluar' : 'Keluar', n > 0)) return;
           await keluar(); location.href = '/';
         } }, 'Keluar'))),
       el('section', {}, el('h2', {}, 'Tampilan'), el('div', { class: 'tiga', role: 'group', 'aria-label': 'Tema' }, [['sistem', 'Ikut perangkat'], ['terang', 'Terang'], ['gelap', 'Gelap']].map(([k, t]) =>
         el('button', { type: 'button', 'aria-pressed': String((localStorage.tema || 'sistem') === k), onclick: () => { window.pasangTema(k); gambar(); } }, t))),
-        el('label', { class: 'pilih' }, el('input', { type: 'checkbox', checked: localStorage.cekin !== 'sembunyi', onchange: e => { localStorage.cekin = e.target.checked ? 'tampil' : 'sembunyi'; dispatchEvent(new Event('ubah-tampilan')); } }), 'Tampilkan Check-in Maghrib di Hari ini')),
+        el('h3', { id: 'atur-cerita' }, 'Cerita harian di malam hari'), el('div', { class: 'tiga', role: 'group', 'aria-labelledby': 'atur-cerita' }, [['atas', 'Di Hari ini'], ['penuh', 'Layar penuh'], ['sembunyi', 'Sembunyi']].map(([k, t]) =>
+          el('button', { type: 'button', 'aria-pressed': String(caraCerita() === k), onclick: () => { localStorage.cerita = k; dispatchEvent(new Event('ubah-tampilan')); gambar(); } }, t))),
+        el('p', { class: 'redup' }, { atas: 'Pertanyaannya ada di atas halaman Hari ini sejak jam 5 sore.', penuh: 'Muncul satu layar penuh, sekali semalam, saat aplikasi dibuka sesudah jam 5 sore.', sembunyi: 'Tidak ditanya. Cerita lamamu tetap ada di Diary, di halaman Catatan.' }[caraCerita()])),
       ...(window.urusAndroid?.aturan() || []),
+      el('section', {}, el('h2', {}, 'AI'), el('p', {}, aiNyala() ? `Menyala, memakai ${ringkasAi()}.` : 'Mati. Kalau dinyalakan, kamu bisa bertanya tentang isi catatanmu dan minta tulisan dirapikan. Tidak wajib.'),
+        el('button', { type: 'button', class: 'garis', id: 'atur-ai', onclick: () => bukaAturAi(() => { if (d.open) gambar(); }) }, aiNyala() ? 'Atur AI' : 'Siapkan AI')),
       el('section', {}, el('h2', {}, 'Tulisanmu disimpan di mana'), el('ul', { class: 'poin' },
         el('li', {}, 'Selalu di perangkat ini. Kalau punya akun, salinannya juga ada di server aplikasi ini.'),
-        el('li', {}, 'Tidak ada iklan, dan isinya tidak dikirim ke layanan lain.'),
+        el('li', {}, aiNyala() ? `Tidak ada iklan. Karena AI menyala, bagian catatan yang dibutuhkan dikirim ke ${olehAi()} setiap kali kamu bertanya atau merapikan tulisan. Selain itu, tidak ada yang dikirim ke layanan lain.` : 'Tidak ada iklan, dan isinya tidak dikirim ke layanan lain. Itu hanya berubah kalau kamu sendiri menyalakan AI.'),
         el('li', {}, 'Tanpa akun, siapa pun yang memegang perangkat ini bisa membacanya, seperti buku catatan. Di server, orang lain butuh kata sandi atau kode pemulihanmu. Pengelola server secara teknis masih bisa, kecuali catatan yang kamu kunci.'),
         el('li', {}, 'Yang rahasia bisa dikunci dari menu ⋯ di catatannya.'),
         el('li', {}, 'Bisa kamu ambil semua kapan saja lewat “Unduh cadangan” di bawah.'))),

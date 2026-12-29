@@ -21,7 +21,7 @@ with browser() as b:
     h.fill('#h-tugas-baru', 'bayar listrik'); h.press('#h-tugas-baru', 'Enter'); h.fill('#h-tugas-baru', 'cuci motor'); h.press('#h-tugas-baru', 'Enter')
     h.get_by_label('bayar listrik', exact=True).click(); h.wait_for_timeout(200)
     h.get_by_role('button', name='Tambah', exact=True).click(); h.get_by_label('Nama rutin').fill('Olahraga'); h.get_by_label('Jam').fill('05:30'); h.get_by_role('button', name='Simpan').click()
-    h.locator('#h-rutin input').check(); h.fill('#h-besok', 'tidur lebih awal'); h.clock.run_for(1000)
+    h.locator('#h-rutin input').check(); h.clock.run_for(1000); h.evaluate("import('/js/simpan.js').then(m=>{const i='hari-2026-12-28';return m.tulis(i,'hari',{...m.semua.get(i)?.isi,besok:'tidur lebih awal'})})")
     cek('tugas selesai turun ke bawah', h.locator('#h-tugas li span').all_inner_texts() == ['cuci motor', 'bayar listrik'], h.locator('#h-tugas li span').all_inner_texts())
     h.clock.fast_forward(20 * 3600_000); h.wait_for_timeout(200)
     cek('lewat tengah malam pindah hari', '29 Desember' in h.inner_text('#h-tanggal'), h.inner_text('#h-tanggal'))

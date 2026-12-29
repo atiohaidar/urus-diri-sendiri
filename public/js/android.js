@@ -2,8 +2,9 @@
 // Pasangannya: android/app/src/main/kotlin/.../Jembatan.kt
 import * as s from './simpan.js';
 import { status, saatStatus, pengait } from './sinkron.js';
-import { terisi } from './riwayat.js';
-import { $, el, ikon, kabar, tgl, fmt } from './ui.js';
+import { kanon } from './gabung.js';
+import { terjawab, caraCerita } from './cerita.js';
+import { $, el, kabar, tgl, fmt } from './ui.js';
 
 const jembatan = window.AndroidUrusDiri, menunggu = new Map();
 let nomor = 0;
@@ -34,13 +35,7 @@ async function buka(ke) {
   ke ||= await minta('tujuan');
   if (!ke) return;
   if (ke.startsWith('catatan/')) { await serahkan(); location.hash = '#/' + ke; return; }
-  if (ke === 'cekin') {
-    // Halaman cerita harian. Selama belum ada, alamat ini jatuh ke Hari ini.
-    location.hash = '#/cerita'; await new Promise(ok => setTimeout(ok, 60));
-    if (document.body.dataset.layar !== 'hari') return;
-    history.replaceState(null, '', '#/hari'); $('#h-cekin')?.scrollIntoView({ block: 'start' }); return;
-  }
-  if (location.hash !== '#/hari') { location.hash = '#/hari'; await new Promise(ok => setTimeout(ok, 60)); }
+  location.hash = ke === 'cekin' ? '#/cerita' : '#/hari';
 }
 /** Baris status HP disamakan dengan warna halaman. */
 let warnaLalu;
@@ -51,12 +46,12 @@ function warna() {
   warnaLalu = w.atas + w.bawah; minta('warna', w);
 }
 /**
- * Bicara jadi teks, untuk halaman web: `const teks = await window.urusDiriSuara()`. Ditolak kalau batal atau tidak bisa.
+ * Bicara jadi teks, untuk halaman web: `const teks = await window.urusDiriSuara()`. Kosong kalau batal, ditolak kalau tidak bisa.
  * Kalau halaman ini mati sebelum sempat menyimpannya, ucapannya muncul sebagai catatan. Jadi simpan begitu teksnya diterima.
  */
 window.urusDiriSuara = async () => {
   const h = await minta('suara', {}, 0);
-  if (!h) throw new DOMException('Tidak jadi bicara.', 'AbortError');
+  if (!h) return '';
   setTimeout(() => minta('suaraSampai', { id: h.id }), 3000);
   return h.teks;
 };
@@ -77,7 +72,12 @@ const serahkan = () => antre = antre.then(async () => {
   for (const t of a.titipan) {
     for (const f of t.foto) if (!await s.bacaFoto(f)) { const b = await minta('foto', { id: f }); if (b) await s.simpanFoto(f, new Blob([dariB64(b)], { type: 'image/webp' }), !t.tiba); }
     // `tiba`: server sudah punya dan salinannya ada di tarikan. Kalau sesudah itu dihapus di laptop, jangan dihidupkan lagi.
-    if (!t.tiba && !s.semua.has(t.id)) await s.tulis(t.id, 'catatan', { teks: t.teks, dibuat: t.waktu, diubah: t.waktu, ...(t.suara && { suara: 1 }) });
+    if (!t.tiba && !s.semua.has(t.id)) {
+      const isi = { teks: t.teks, dibuat: t.waktu, diubah: t.waktu, ...(t.suara && { suara: 1 }) };
+      // Sudah di server: pasang sebagai salinannya, supaya suntingan atau penghapusan dari perangkat lain tetap berlaku.
+      if (t.terkirim && s.meta.akun) await s.terima([{ id: t.id, jenis: 'catatan', isi: kanon(isi), rev: 1 }], s.meta.akun.id);
+      else { await s.tulis(t.id, 'catatan', isi); await s.mungkinTerkirim(t.id, isi, t.id.slice(-7)); }
+    }
     beres.push(t.id);
   }
   for (const c of a.centang) {
@@ -123,7 +123,7 @@ function lapor() {
     if (isi.kunci) kunci.add(namaKunci(isi.kunci));
     if (jenis === 'rutin' && isi.jam && (!isi.arsip || isi.arsip > kini)) rutin.push({ id, nama: isi.nama, jam: isi.jam, hari: isi.hari || [], mulai: isi.mulai || '', arsip: isi.arsip || '', ingat: isi.ingat || 'notif' });
   }
-  const k = { akun: akun || '', sampai: s.meta.sampai, rutin, cek: { tanggal: kini, sudah: Object.keys(hari.cek || {}), terisi: terisi(hari) }, kunci: [...kunci] }, teks = JSON.stringify(k);
+  const k = { akun: akun || '', sampai: s.meta.sampai, rutin, cek: { tanggal: kini, sudah: Object.keys(hari.cek || {}), terisi: terjawab(hari) }, cerita: caraCerita() !== 'sembunyi', kunci: [...kunci] }, teks = JSON.stringify(k);
   if (teks !== keadaanLalu) { keadaanLalu = teks; minta('keadaan', k).catch(() => { keadaanLalu = null; }); }
 }
 const laporNanti = () => { clearTimeout(pewaktu); pewaktu = setTimeout(lapor, 1000); };
@@ -171,11 +171,12 @@ function aturan() {
   const gambar = async p => {
     p = { ...await minta('pengingat', { kota: true }), ...p }; sidik = await minta('sidik');
     const atur = async isi => { try { await minta('atur', isi, 0); } catch (e) { kabar(e.message); } gambar(); };
-    const nyala = p.cekin || p.rutin;
+    const tampil = caraCerita() !== 'sembunyi', nyala = p.cekin && tampil || p.rutin;
     const centang = (teks, on, saat) => el('label', { class: 'pilih' }, el('input', { type: 'checkbox', checked: on, onchange: e => saat(e.target.checked) }), teks);
     wadah.replaceChildren(el('h2', {}, 'Pengingat di HP ini'),
-      centang('Tanya kabar hariku saat Maghrib, sekali sehari', p.cekin, on => atur({ cekin: on, ...(!p.kota && { kota: 'Jakarta' }) })),
-      ...(p.cekin ? [
+      ...(tampil ? [centang('Ajak cerita harian saat Maghrib, sekali sehari', p.cekin, on => atur({ cekin: on, ...(!p.kota && { kota: 'Jakarta' }) }))]
+        : [el('p', {}, 'Cerita harian sedang disembunyikan, jadi tidak ada ajakan saat Maghrib.')]),
+      ...(p.cekin && tampil ? [
         pilihan('Kota, pilih yang terdekat', p.semuaKota.map(x => el('optgroup', { label: x.provinsi }, x.kota.map(k => el('option', { value: k }, k)))), p.kota, v => atur({ kota: v })),
         pilihan('Kapan diingatkan', JEDA.map(([n, t]) => el('option', { value: String(n) }, t)), String(p.jeda), v => atur({ jeda: +v })),
         el('p', {}, `Hari ini Maghrib di ${p.kota} sekitar ${jam(new Date(p.maghrib))}. Dihitung di HP, tanpa internet dan tanpa melihat lokasimu.`)] : []),
@@ -223,7 +224,7 @@ export async function pasang() {
   m.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); m.observe(document.body, { attributes: true, attributeFilter: ['data-layar'] }); warna();
   addEventListener('hashchange', () => { pindah = performance.now(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { lapor(); titipkan().catch(e => console.warn(e)); } else { pindah = performance.now(); serahkan(); } }, true);
-  s.saatUbah(laporNanti);
+  s.saatUbah(laporNanti); addEventListener('ubah-tampilan', laporNanti);
   let putaran = -1; saatStatus(x => { if (x.putaran !== putaran || !s.meta.akun) { putaran = x.putaran; laporNanti(); } });
   const a = await minta('mulai');
   serahkan();

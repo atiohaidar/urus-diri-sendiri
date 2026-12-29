@@ -1,6 +1,7 @@
 // Editor catatan. Tiap baris adalah satu <div data-t>, jadi isinya selalu bisa dibaca balik dengan pasti.
 // Operasi yang mengubah susunan baris (Enter, hapus lintas baris, tempel) ditangani sendiri;
 // ketikan biasa dibiarkan ke browser supaya papan ketik HP, saran kata, dan aksara lain tetap normal.
+import { gabungTeks } from './gabung.js';
 import { bacaBaris, tulisBaris, bacaGaya, tulisGaya, dariPolos, dariHtml, keluarkan } from './teks.js';
 
 const DAFTAR = new Set(['c', 'l', 'n']);
@@ -10,7 +11,7 @@ export class Editor {
   constructor(akar, opsi) {
     this.el = akar; this.opsi = opsi;
     this.susun = false;            // sedang menyusun kata (IME)
-    this.lampau = []; this.depan = [];
+    this.lampau = []; this.depan = []; this.luarnya = []; this.lewat = 0;
     // Catatan bisa ribuan baris. Hanya baris yang berubah yang dibaca ulang; sisanya diambil dari ingatan.
     this.ingat = new WeakMap(); this.berubah = new Set();
     this.pantau = new MutationObserver(r => this.#catat(r));
@@ -52,7 +53,7 @@ export class Editor {
   // ---------- isi ----------
   pasang(teks) {
     this.el.replaceChildren(...teks.split('\n').map(b => this.#blokIngat(b)));
-    this.lampau = []; this.depan = []; this.catatan = teks; this.waktu = 0; this.posisi = null;
+    this.lampau = []; this.depan = []; this.luarnya = []; this.lewat = 0; this.catatan = teks; this.waktu = 0; this.posisi = null;
     this.#kosong(); this.#susul();
   }
   /** Catatan panjang tampil bertahap supaya cepat terbuka. Semua barisnya sudah ada di halaman, hanya belum ditata. */
@@ -231,7 +232,7 @@ export class Editor {
   #rekam(batas) {
     const kini = Date.now();
     if (batas || kini - this.waktu > 900) {
-      if (this.lampau.at(-1)?.teks !== this.catatan) this.lampau.push({ teks: this.catatan, p: this.posisi });
+      if (this.lampau.at(-1)?.teks !== this.catatan) this.lampau.push(this.#langkah(this.posisi));
       let huruf = 0, i = this.lampau.length;
       while (i > 0 && this.lampau.length - i < 200 && (huruf += this.lampau[i - 1].teks.length) < 12e6) i--;
       if (i) this.lampau.splice(0, Math.min(i, this.lampau.length - 1));
@@ -239,13 +240,31 @@ export class Editor {
     this.waktu = batas ? 0 : kini;
     this.depan = [];
   }
+  #langkah(p) { return { teks: this.catatan, p, ke: this.lewat + this.luarnya.length }; }
+  /** Isi baru dari perangkat atau tab lain. Diingat, supaya mengurungkan ketikan sendiri tidak ikut menghapusnya. */
+  luar(teks) {
+    const dulu = this.teks();
+    if (dulu === teks) return;
+    if (this.lampau.length || this.depan.length) this.luarnya.push([dulu, teks]); else { this.lewat += this.luarnya.length; this.luarnya = []; }
+    let huruf = 0, i = this.luarnya.length;
+    while (i > 0 && this.luarnya.length - i < 100 && (huruf += this.luarnya[i - 1][0].length) < 6e6) i--;
+    this.lewat += i; this.luarnya.splice(0, i);
+    this.terap(teks);
+  }
+  /** Ambil satu langkah, ditambah semua yang datang dari luar sesudahnya. Kalau terlalu lama untuk ditelusuri, berhenti di situ. */
+  #ambil(dari) {
+    const x = dari.pop();
+    if (!x) return;
+    if (x.ke < this.lewat) { dari.length = 0; return; }
+    return { ...x, teks: this.luarnya.slice(x.ke - this.lewat).reduce((t, [dulu, baru]) => gabungTeks(dulu, t, baru), x.teks) };
+  }
   /** Ganti seluruh isi, dan tetap bisa diurungkan. */
   ganti(teks) { this.#ubah(() => this.terap(teks, true)); }
   urung(arah = -1) {
     const [dari, ke] = arah < 0 ? [this.lampau, this.depan] : [this.depan, this.lampau];
-    let x; do x = dari.pop(); while (x && x.teks === this.catatan);
+    let x; do x = this.#ambil(dari); while (x && x.teks === this.catatan);
     if (!x) return;
-    ke.push({ teks: this.catatan, p: this.kursor() });
+    ke.push(this.#langkah(this.kursor()));
     this.terap(x.teks);
     if (x.p) this.keKursor(x.p, true);
     this.posisi = x.p; this.waktu = 0;

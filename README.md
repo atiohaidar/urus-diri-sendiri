@@ -1,6 +1,6 @@
 # Urus Diri
 
-Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan Check-in Maghrib.
+Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan cerita harian.
 HTML, CSS, dan JavaScript biasa: tidak ada framework dan tidak ada proses build. Servernya Cloudflare Pages Functions dengan database D1.
 
 ## Menjalankan di komputer sendiri
@@ -16,7 +16,7 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 
 - Setiap ketikan masuk ke penyimpanan perangkat (IndexedDB) dulu, baru dikirim ke server di belakang layar.
 - Server memberi nomor urut pada setiap perubahan. Perangkat meminta "semua setelah nomor sekian", jadi jam perangkat tidak berpengaruh.
-- Kalau dua perangkat mengubah catatan yang sama, isinya digabung per baris lalu per kata (`public/js/gabung.js`). Kalau benar-benar bertabrakan, dua-duanya disimpan.
+- Kalau dua perangkat mengubah catatan yang sama, isinya digabung per baris lalu per kata (`public/js/gabung.js`). Kalau benar-benar bertabrakan, dua-duanya disimpan. Kalau satu perangkat memindah urutan baris (misalnya lewat Rapikan), urutannya disamakan dulu supaya barisnya tidak jadi dobel.
 - Catatan disimpan sebagai teks dengan tanda sederhana (`- [ ]`, `- `, `# `, `**tebal**`), jadi tetap terbaca kalau diekspor.
 - Sebelum bagian yang agak panjang terhapus, isi lamanya disimpan di perangkat itu (menu ⋯ → Versi sebelumnya, paling banyak 20 per catatan).
 - Foto dikecilkan di perangkat sebelum disimpan, umumnya 120–250 KB, lalu masuk ke D1.
@@ -24,6 +24,20 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 ### Kunci catatan
 
 Isinya diacak di perangkat dengan sandi kunci (PBKDF2 600.000 putaran, AES-256-GCM). Server hanya menerima acakannya, dan sandinya tidak disimpan di mana pun, jadi **kalau lupa, isinya tidak bisa dikembalikan**. Yang tidak ikut diacak: nama di daftar, folder, waktu, dan foto. Kalau dua perangkat mengubahnya bersamaan, kedua versi dibawa dan digabung saat kuncinya dibuka. Menghapus selamanya butuh sandinya; kalau lupa, buang saja ke Sampah dan catatannya terhapus sendiri setelah 30 hari. Versi sebelum dikunci bisa saja masih ada di cadangan otomatis D1 (Time Travel) sampai masanya habis.
+
+### AI (pilihan, bawaannya mati)
+
+Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu ada halaman "Tanya" untuk bertanya tentang isi catatannya, dan "Rapikan tulisan" di menu ⋯.
+
+- **Langsung ke penyedia.** Perangkat memanggil Claude, Gemini, ChatGPT, OpenRouter, DeepSeek, GLM, atau Qwen tanpa lewat server aplikasi ini. Alamat yang boleh dihubungi dibatasi `connect-src` di `public/_headers`; penyedia baru harus ditambahkan di sana dan di `PENYEDIA` (`public/js/ai.js`).
+- **Kunci hanya di perangkat** (IndexedDB, toko `meta`). Tidak ikut sinkron, cadangan, atau catatan, dan terhapus saat keluar akun. Kuncinya tidak diacak, jadi orang yang memegang perangkatnya bisa memakainya.
+- **Yang tidak pernah dikirim:** catatan terkunci (termasuk namanya, juga selagi terbuka), isi Sampah, foto, serta catatan atau folder yang ditandai "Jangan dibaca AI" (`tanpaAi: 1` di isinya, ikut sinkron). Semua lewat satu pintu, `boleh()` di `public/js/ai-data.js`; kalau ragu, jawabannya tidak.
+- **Pencariannya di perangkat.** AI hanya menerima cuplikan dan catatan yang ia minta lewat alat `cari`, `baca`, dan `lihat_hari`, dengan batas per pertanyaan.
+- **AI tidak bisa mengubah catatan.** Catatan baru dan hasil rapikan selalu menunggu tombol ditekan; isi lama masuk ke Versi sebelumnya. Jawaban ditampilkan sebagai teks biasa, tanpa HTML, gambar, atau tautan keluar.
+- **Menandai sekaligus.** Pengaturan → AI → "Pilih catatan yang rahasia" menampilkan semua catatan dan folder untuk dicentang.
+- **Obrolan tidak disimpan**, dan dibersihkan begitu salah satu catatan yang dibacanya dikunci, dibuang, atau ditandai.
+- Untuk Claude, `fallbacks` dinyalakan: kalau model utama menolak karena saringan keamanannya, model Claude lain mencoba menjawab.
+- Tidak memakai SDK karena aplikasi ini tidak punya proses build; permintaannya ditulis dengan `fetch`.
 
 ### Tulisan tanpa akun
 
@@ -40,7 +54,10 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 | `public/js/sinkron.js` | Mesin sinkronisasi |
 | `public/js/editor.js`, `teks.js`, `naskah.js`, `cari.js` | Editor catatan dan cari di dalamnya |
 | `public/js/kunci.js` | Pengacakan catatan terkunci |
-| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini dan Check-in Maghrib, riwayatnya, halaman masuk, pengaturan, impor |
+| `public/js/ai.js`, `ai-data.js`, `ai-kerja.js` | AI: penyedia, yang boleh dibaca dan alat cari, obrolan dan rapikan |
+| `public/js/tanya.js`, `rapikan.js`, `ai-atur.js` | Layar AI |
+| `public/js/cerita.js`, `suara.js` | Cerita harian (`#/cerita` membukanya satu layar penuh) dan ucapan jadi tulisan. Suara hanya ada kalau aplikasi Android menyediakan `window.urusDiriSuara()` |
+| `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini, Diary, halaman masuk, pengaturan, impor |
 
 ## Tes
 
@@ -54,14 +71,17 @@ Uji layar butuh `pip install playwright` (sekali `playwright install`) dan serve
 python test/ui_editor.py            # atau: ui_editor.py webkit / firefox
 python test/ui_sinkron.py
 python test/ui_lain.py
-python test/ui_cekin.py
+python test/ui_cerita.py
 python test/ui_aman.py              # kode pemulihan, ganti sandi, versi sebelumnya
 python test/ui_akun.py              # masuk, keluar, akun sama, akun beda
 python test/ui_cari.py
 python test/ui_kunci.py
+python test/ui_ai.py                # penyedia AI tiruan, tanpa kunci asli; butuh openssl. Juga: webkit / firefox
+python test/ui_ai_sinkron.py        # AI bertemu sinkron: dua perangkat, offline, ganti akun
 python test/ui_foto.py              # butuh pip install pillow
 python test/ui_panjang.py 2000 6    # 2.000 baris, CPU diperlambat 6 kali
-python test/ui_kacau.py 11 30       # tiga perangkat menulis sambil sinyal putus-putus: benih, detik
+python test/ui_kacau.py 11 30       # tiga perangkat menulis dan memakai AI tiruan sambil sinyal putus-putus: benih, detik.
+                                    # Tambah `urut` di belakang supaya AI-nya juga memindah urutan baris
 ```
 
 Pendaftaran dibatasi 10 kali per jam per alamat IP. Kalau tes ditolak karena itu, kosongkan hitungannya di database lokal:

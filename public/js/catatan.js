@@ -7,6 +7,10 @@ import * as gembok from './kunci.js';
 import { siapkanCari, bukaCari, tutupCari, segarkanCari } from './cari.js';
 import { polosBaris, keluarkan } from './teks.js';
 import { bidangSandi } from './atur.js';
+import { boleh } from './ai-data.js';
+import { aiNyala } from './ai-atur.js';
+import { bukaRapikan } from './rapikan.js';
+import { bukaRiwayat, hariDiary } from './riwayat.js';
 import { $, el, ikon, kabar, menu, dialog, tanya, isian, tgl, geser, fmt } from './ui.js';
 
 export const SEMUA = 'semua', SAMPAH = 'sampah';
@@ -67,7 +71,7 @@ let hasil = [], tampil = 0, asalCari = false;
 const TAHAP = 60;
 
 function kartu(r, lokasi = true) {
-  const x = ringkas(r.isi), info = [kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`].filter(Boolean).join(', ');
+  const x = ringkas(r.isi), info = [kapan(r.isi.diubah), lokasi && adaMap(r.isi.folder) && semua.get(r.isi.folder).isi.nama, x.ceklis > 0 && `${x.beres} dari ${x.ceklis} selesai`, !x.kunci && (r.isi.tanpaAi || semua.get(r.isi.folder)?.isi.tanpaAi) && 'tidak dibaca AI'].filter(Boolean).join(', ');
   const a = el('a', { href: '#/catatan/' + r.id, class: 'butir', 'data-id': r.id, 'aria-current': r.id === dibuka && 'true', draggable: 'true' },
     el('strong', {}, x.kunci && ikon('kunci', 'gemboknya'), judul(r.isi)), (x.cuplik || x.kunci) && el('span', {}, x.kunci ? 'Terkunci' : x.cuplik), el('small', {}, info));
   if (x.foto) { const g = el('img', { alt: '' }); alamatFoto(x.foto).then(u => { g.src = u; }, () => g.remove()); a.prepend(g); }
@@ -91,6 +95,8 @@ export function gambarDaftar() {
   hasil = saring(); tampil = 0;
   $('#butir').replaceChildren();
   do tambah(); while (tampil < Math.min(dulu, hasil.length));
+  const cerita = kata.trim() ? hariDiary(kata).length : 0;
+  if (cerita) $('#butir').prepend(el('button', { type: 'button', class: 'garis di-diary', onclick: () => bukaRiwayat(kata.trim()) }, `${cerita} cerita di Diary memuat “${kata.trim()}”`));
   if (!hasil.length) $('#butir').append(el('p', { class: 'hampa-teks' }, kata ? `Tidak ada catatan yang memuat “${kata.trim()}”.${catatan().some(r => r.isi.kunci) ? ' Isi catatan terkunci tidak ikut dicari.' : ''}` : map === SAMPAH ? 'Sampah kosong.' : 'Belum ada catatan di sini. Ketuk “Tulis” untuk mulai.'));
   g.scrollTop = atas;
   if (fokus) $(`.butir[data-id="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
@@ -109,9 +115,9 @@ function hitung() {
   return n;
 }
 function gambarRel() {
-  const n = hitung(), geserKe = $('#rel').scrollLeft;
+  const n = hitung(), cerita = hariDiary().length, geserKe = $('#rel').scrollLeft;
   const butir = (id, nama) => el('button', { type: 'button', class: 'rel-butir', 'data-map': id, 'aria-pressed': String(map === id), onclick: () => pilihMap(id) }, nama, el('small', {}, String(n.get(id) || 0)));
-  $('#rel').replaceChildren(butir(SEMUA, 'Semua'), ...folder().map(f => butir(f.id, f.isi.nama)),
+  $('#rel').replaceChildren(butir(SEMUA, 'Semua'), cerita > 0 && el('button', { type: 'button', class: 'rel-butir', onclick: () => bukaRiwayat() }, 'Diary', el('small', {}, String(cerita))) || '', ...folder().map(f => butir(f.id, f.isi.nama)),
     el('button', { type: 'button', class: 'rel-butir baru', onclick: () => folderBaru().then(id => id && pilihMap(id)) }, ikon('tambah'), 'Folder baru'),
     (n.get(SAMPAH) > 0 || map === SAMPAH) && butir(SAMPAH, 'Sampah') || '');
   $('#rel').scrollLeft = geserKe;
@@ -140,9 +146,10 @@ async function folderBaru() {
 const menuMap = jangkar => menu(jangkar, null, map === SAMPAH ? [{ teks: 'Kosongkan Sampah', bahaya: true, saat: kosongkanSampah }] : aksiFolder(map));
 const aksiFolder = id => [
   { teks: 'Ganti nama folder', saat: async () => { const nama = await isian('Ganti nama', semua.get(id).isi.nama, 'Simpan'); if (nama && semua.has(id)) tulis(id, 'folder', { ...semua.get(id).isi, nama }); } },
+  ...(aiNyala() || semua.get(id).isi.tanpaAi ? [{ teks: semua.get(id).isi.tanpaAi ? 'Izinkan dibaca AI' : 'Jangan dibaca AI', saat: () => tandaiAi(id, 'Isi folder ini') }] : []),
   { teks: 'Hapus folder', bahaya: true, saat: async () => {
     if (!await tanya(`Hapus folder “${semua.get(id).isi.nama}”?`, 'Catatan di dalamnya tidak ikut terhapus.', 'Hapus folder', true)) return;
-    for (const r of catatan()) if (r.isi.folder === id) { const { folder: _, ...isi } = r.isi; tulis(r.id, 'catatan', isi); }
+    for (const r of catatan()) if (r.isi.folder === id) { const { folder: _, ...isi } = r.isi; tulis(r.id, 'catatan', semua.get(id).isi.tanpaAi ? { ...isi, tanpaAi: 1 } : isi); }   // tandanya tidak boleh hilang bersama foldernya
     hapus([id]);
   } },
 ];
@@ -169,9 +176,31 @@ function hapusTerkunci(id) {
 }
 
 // ---------- satu catatan ----------
-export function pindahkan(id, ke) {
-  const { folder: _, ...isi } = semua.get(id).isi;
-  return tulis(id, 'catatan', ke ? { ...isi, folder: ke } : isi);
+export async function pindahkan(id, ke) {
+  const { folder: asal, buang: _, ...isi } = semua.get(id).isi, ditandai = semua.get(asal)?.isi.tanpaAi;
+  await tulis(id, 'catatan', ke ? { ...isi, folder: ke } : isi);
+  if (aiNyala() && ditandai && boleh(semua.get(id), semua)) kabar('Di luar folder tadi, catatan ini bisa dibaca AI.', 'Jangan', () => tandaiAi(id));
+}
+/** Balikkan tanda "Jangan dibaca AI" di catatan atau folder. Tandanya ikut tersinkron. */
+async function tandaiAi(id, apa = 'Catatan ini') {
+  if (dibuka === id) await simpanSekarang();
+  if (!semua.has(id)) return;
+  const { jenis, isi: { tanpaAi, ...isi } } = semua.get(id);
+  await tulis(id, jenis, tanpaAi ? isi : { ...isi, tanpaAi: 1 });
+  kabar(tanpaAi ? apa + ' sekarang bisa dibaca AI.' : apa + ' tidak akan dibaca AI.');
+}
+function menuAi(id) {
+  const r = semua.get(id), map = semua.get(r.isi.folder)?.isi;
+  if (r.isi.kunci || !aiNyala() && !r.isi.tanpaAi) return [];
+  return [
+    dibuka === id && naskah && boleh(r, semua) && { teks: 'Rapikan tulisan', ikon: 'rapi', saat: () => bukaRapikan(
+      () => dibuka === id && naskah && aiNyala() && boleh(semua.get(id), semua) ? editor.teks() : null,
+      async (teks, asli) => { await simpanSekarang(); await simpanVersi(id, semua.get(id).isi);
+        if (dibuka !== id || !naskah || editor.teks() !== asli) return false;      // perubahan dari luar bisa tiba selagi menyimpan
+        editor.ganti(teks); kabar('Tulisannya dirapikan.', 'Urungkan', () => { if (dibuka === id) editor.urung(); }, 15_000); }) },
+    map?.tanpaAi && !r.isi.tanpaAi ? { teks: 'Tidak dibaca AI', saat: () => kabar(`Karena folder “${map.nama}” ditandai jangan dibaca AI.`) }
+      : { teks: r.isi.tanpaAi ? 'Izinkan dibaca AI' : 'Jangan dibaca AI', saat: () => tandaiAi(id) },
+  ].filter(Boolean);
 }
 function pilihFolder(jangkar, id) {
   const kini = semua.get(id)?.isi.folder;
@@ -207,6 +236,7 @@ function menuCatatan(jangkar, id) {
     ...(dibuka === id ? [...(naskah ? [{ teks: 'Cari di catatan ini', saat: () => bukaCari() }] : []), ...(r.isi.kunci ? [] : [{ teks: 'Versi sebelumnya', saat: () => bukaVersi(id) }])] : []),
     { teks: 'Pindahkan ke folder', ikon: undefined, saat: () => pilihFolder(jangkar, id) },
     ...(!r.isi.kunci ? [{ teks: 'Kunci catatan', ikon: 'kunci', saat: () => kunciCatatan(id) }] : dibuka === id && naskah ? [{ teks: 'Kunci sekarang', ikon: 'kunci', saat: kunciLagi }, { teks: 'Lepas kunci', saat: () => lepasKunci(id) }] : []),
+    ...menuAi(id),
     ...(!isiBuka() ? [] : [{ teks: 'Salin semua teks', saat: () => navigator.clipboard.writeText(keluarkan(isiBuka())).then(() => kabar('Disalin.'), () => kabar('Tidak bisa menyalin di browser ini.')) }]),
     ...(navigator.share && isiBuka() ? [{ teks: 'Bagikan', saat: () => navigator.share({ text: keluarkan(isiBuka()) }).catch(() => {}) }] : []),
     null,
@@ -221,7 +251,7 @@ async function bukaVersi(id) {
   const daftar = () => wadah.replaceChildren(el('p', {}, lama.length ? 'Pilih untuk melihat isinya dulu.' : 'Belum ada. Isi lama disimpan sendiri di perangkat ini sebelum ada bagian yang terhapus.'),
     ...lama.map(v => {
       const ada = new Set(kini.split('\n')), hilang = v.teks.split('\n').filter(b => b.trim() && !ada.has(b)).map(polosBaris);
-      return el('button', { type: 'button', class: 'versi-butir', onclick: () => lihat(v) }, el('b', {}, waktu(new Date(v.waktu))), el('span', {}, hilang.length ? 'Yang sekarang tidak ada: ' + hilang.join(' ').slice(0, 120) : 'Lebih pendek dari yang sekarang'));
+      return el('button', { type: 'button', class: 'versi-butir', onclick: () => lihat(v) }, el('b', {}, waktu(new Date(v.waktu))), el('span', {}, hilang.length ? 'Di sini masih ada: ' + hilang.join(' ').slice(0, 120) : 'Lebih pendek dari yang sekarang'));
     }));
   const lihat = v => wadah.replaceChildren(el('p', {}, 'Isi pada ' + waktu(new Date(v.waktu))), el('pre', {}, keluarkan(v.teks)), el('div', { class: 'tombol kiri' },
     el('button', { type: 'button', class: 'utama', onclick: async () => {
@@ -234,7 +264,7 @@ async function bukaVersi(id) {
 }
 
 export function catatanBaru() {
-  if (map === SAMPAH || document.body.dataset.layar === 'hari') map = SEMUA;
+  if (map === SAMPAH || ['hari', 'tanya'].includes(document.body.dataset.layar)) map = SEMUA;
   if (kata) { kata = ''; $('#cari').value = ''; }
   if (dibuka && !semua.has(dibuka) && !editor.teks().trim() && document.body.dataset.layar === 'catatan') return editor.fokus();
   const h = '#/catatan/' + idBaru('c');
@@ -281,7 +311,7 @@ export function bukaCatatan(id) {
     id, jenis: 'catatan',
     awal: { teks: '', dibuat: kini, diubah: kini, ...(adaMap(map) && { folder: map }) },
     baca: () => ({ teks: editor.teks() }),
-    pasang: isi => { editor.terap(isi.teks); kepala(); segarkanCari(); },
+    pasang: isi => { editor.luar(isi.teks); kepala(); segarkanCari(); },
     sibuk: () => editor.susun,
     jeda: () => Math.min(1000, 250 + (naskah?.lihat.teks.length || 0) / 200),   // catatan raksasa disimpan lebih jarang
   });
@@ -319,7 +349,7 @@ async function masukGembok(id) {
   naskah = new NaskahKunci({
     id, jenis: 'catatan', bukaan, tersimpan: isi,
     baca: () => ({ teks: editor.teks() }),
-    pasang: x => { editor.terap(x.teks); kepala(); segarkanCari(); },
+    pasang: x => { editor.luar(x.teks); kepala(); segarkanCari(); },
     sibuk: () => editor.susun, jeda: () => 400, gantiRupa: () => bukaUlang(id),
   });
   editor.pasang(bukaan.isi.teks); kepala();
@@ -518,7 +548,7 @@ export function siapkan() {
     if (!m || !semua.has(id)) return;
     e.preventDefault();
     if (m === SAMPAH) buang(id);
-    else { const { buang: _, folder: __, ...isi } = semua.get(id).isi; tulis(id, 'catatan', m === SEMUA ? isi : { ...isi, folder: m }); gambarRel(); }
+    else { pindahkan(id, m === SEMUA ? undefined : m); gambarRel(); }
   });
   rel.addEventListener('contextmenu', e => { const m = e.target.closest('[data-map]')?.dataset.map; if (adaMap(m)) { e.preventDefault(); menu({ left: e.clientX, bottom: e.clientY }, null, aksiFolder(m)); } });
 

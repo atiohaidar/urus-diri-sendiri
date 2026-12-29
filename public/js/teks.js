@@ -61,7 +61,7 @@ export const keluarkan = teks => teks.split('\n').map(b => {
 export function dariPolos(teks) {
   return teks.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/\t/g, '  ').split('\n').map(b => {
     const m = /^( *)(?:[-*•◦‣]\s+)?(?:\[([ xX]?)\]|([☐☑✓✔]))\s*(.*)$/.exec(b);
-    if (m && !/^\(/.test(m[4])) return tulisBaris({ t: 'c', lv: Math.min(3, m[1].length >> 1), on: /[xX☑✓✔]/.test(m[2] || m[3] || ''), isi: luput(m[4]) });
+    if (m && !/^\(/.test(m[4])) return tulisBaris({ t: 'c', lv: Math.min(3, m[1].length >> 1), on: /[xX☑✓✔]/.test(m[2] || m[3] || ''), isi: gayaLuar(m[4]) });
     const l = /^( *)(?:[-*•◦‣]|(\d+)[.)])\s+(.*)$/.exec(b);
     if (l) return tulisBaris({ t: l[2] ? 'n' : 'l', lv: Math.min(3, l[1].length >> 1), isi: gayaLuar(l[3]) });
     const j = /^#{1,6} (.*)$/.exec(b);

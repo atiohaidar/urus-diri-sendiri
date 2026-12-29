@@ -58,7 +58,7 @@ class Jembatan(private val l: Layar) : WebViewCompat.WebMessageListener {
                     val kue = CookieManager.getInstance().getCookie(BuildConfig.ASAL + "/api/sinkron")
                     belakang {
                         Server.keadaan(c, akun, kue, o.getLong("sampai"))
-                        Alarm.dariWeb(c, o.getJSONArray("rutin"), o.getJSONObject("cek"))
+                        Alarm.dariWeb(c, o.getJSONArray("rutin"), o.getJSONObject("cek"), o.optBoolean("cerita", true))
                         o.getJSONArray("kunci").let { k -> Sidik.sisakan(c, (0 until k.length()).map { k.getString(it) }.toSet()) }
                     }
                 }
