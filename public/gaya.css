@@ -303,6 +303,50 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .impor { display: grid; gap: 12px; } .impor .poin { overflow-wrap: anywhere; } .impor summary { cursor: pointer; font: 700 14px/1.6 var(--display); color: var(--text); padding: 8px 0; } .impor ol { margin: 0; padding-left: 20px; } .impor details .kecil { margin-top: 8px; }
 
+.alamat { display: block; padding: 10px 12px; border-radius: 8px; background: var(--bg-2); color: var(--text); font: 500 14px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.sambungan { width: 100%; }
+.sambungan li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.sambungan span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sambungan small { display: block; font-size: 13px; color: var(--muted); }
+.sambungan .garis { flex: none; min-height: 44px; }
+.aturan details { width: 100%; }
+.aturan summary { cursor: pointer; padding: 8px 0; font: 700 14px/1.6 var(--display); color: var(--text); }
+.aturan details .langkah { margin-top: 10px; }
+
+/* ---------- peta tag ---------- */
+.tag-pilihan { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--bg-2); color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.tag-chip[aria-pressed=true], .peta-panel .tag-chip { background: var(--ok-bg); color: var(--ok-ink); }
+.tag-baru { display: flex; gap: 8px; }
+.tag-baru input { flex: 1; min-width: 0; }
+.tag-baru .garis { flex: none; min-height: 44px; }
+.peta { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.peta-kepala { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 4px 4px; }
+.peta-kepala h1 { flex: 1; min-width: 0; font: 800 18px/1.4 var(--display); color: var(--text); }
+.peta-kepala .garis { flex: none; min-height: 44px; }
+.peta .cari { margin: 4px 12px; }
+.peta-ket { padding: 4px 16px 8px; font-size: 13px; color: var(--muted); }
+.peta-gambar { flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.peta-gambar line { stroke: var(--muted); stroke-width: 1.5; opacity: .55; }
+.peta-gambar .tarikan { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 5; opacity: 1; }
+.simpul { cursor: pointer; outline: 0; }
+.simpul rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.simpul text { fill: var(--text); font: 500 13px Inter, system-ui, sans-serif; pointer-events: none; }
+.simpul.tag rect { fill: var(--ok-bg); stroke: var(--accent); }
+.simpul.tag text { fill: var(--ok-ink); font-weight: 700; }
+.simpul:is(.dipilih, .asal, .sasaran, :focus-visible) rect { stroke: var(--accent); stroke-width: 3; }
+.peta-gambar line.redup { opacity: .15; }
+.simpul.redup rect { fill: var(--bg); stroke: var(--line-soft); }
+.simpul.redup text { fill: var(--muted); opacity: .6; }
+.peta-gambar.menarik .simpul.redup text { opacity: 1; }
+/* Di atas peta, supaya tidak menutupi tombol di panel bawah. */
+body[data-layar=tag] .kabar { top: calc(118px + env(safe-area-inset-top, 0px)); bottom: auto; }
+.peta-panel { display: grid; gap: 10px; max-height: 45%; overflow-y: auto; padding: 14px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+.peta-nama strong { display: block; font: 700 16px/1.4 var(--display); color: var(--text); overflow-wrap: anywhere; }
+.peta-nama small { font-size: 13px; color: var(--muted); }
+.peta-panel .tombol { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; }
+.peta-panel .garis { min-height: 44px; }
+
 /* ---------- masuk ---------- */
 .masuk, [data-layar=masuk] :is(.daftar, .lembar, .bawah, .atas) { display: none !important; }
 [data-layar=masuk] .masuk { display: block !important; flex: 1; min-height: 0; overflow-y: auto; }
@@ -321,7 +365,7 @@ dialog input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #atas-masuk { display: none; }
 
 /* ---------- HP ---------- */
-[data-layar=daftar] .lembar, :is([data-layar=catatan], [data-layar=hari], [data-layar=tanya], [data-layar=corat]) .daftar { display: none; }
+[data-layar=daftar] .lembar, :is([data-layar=catatan], [data-layar=hari], [data-layar=tanya], [data-layar=corat], [data-layar=tag]) .daftar { display: none; }
 @media (max-width: 859px) {
   .atas, .lebar { display: none !important; }
   :is([data-layar=catatan], [data-layar=corat]) .bawah, [data-ketik] .bawah { display: none; }

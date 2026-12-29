@@ -1,9 +1,13 @@
-// Server Urus Diri: akun, sinkronisasi, dan foto. Tanpa pustaka.
+// Server Urus Diri: akun, sinkronisasi, dan foto. Sambungan ke aplikasi AI ada di izin.js dan mcp.js. Tanpa pustaka.
 //
 // Aturan sinkronisasi:
 // - Urutan perubahan memakai `seq` dari server, bukan jam perangkat.
 // - Perangkat mengirim `rev` terakhir yang ia kenal. Kalau server sudah lebih baru, tulisannya ditolak
 //   dan versi server dikirim balik supaya digabung di perangkat. Server tidak pernah menimpa diam-diam.
+
+import { enc, acak, sha, Galat, json, bacaJson, buatSandi, cocokSandi, batasi, ipDari, cekMasuk, rapikanKredensial, tulisRekaman } from './umum.js';
+import { metadata, izin, daftarKlien, tukarToken, cabut, sambungan, putuskanSemua } from './izin.js';
+import { mcp } from './mcp.js';
 
 const HARI = 86400_000;
 const UMUR_SESI = 90 * HARI;
@@ -12,60 +16,6 @@ const MAKS_KIRIM = 1_800_000;   // batas satu nilai di D1 adalah 2 MB
 const MAKS_ISI = 900_000;
 const MAKS_FOTO = 600_000;
 const AMBIL = 200;
-
-const enc = new TextEncoder();
-const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const dariB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const acak = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, '0')).join('');
-const sha = async s => b64(await crypto.subtle.digest('SHA-256', enc.encode(s)));
-
-class Galat extends Error {
-  constructor(status, pesan) { super(pesan); this.status = status; }
-}
-
-const json = (data, status = 200, kepala = {}) => new Response(JSON.stringify(data), {
-  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...kepala },
-});
-
-async function bacaJson(req, maks = 10_000) {
-  const teks = await req.text();
-  if (enc.encode(teks).length > maks) throw new Galat(413, 'Kiriman terlalu besar.');
-  let data;
-  try { data = JSON.parse(teks); } catch { throw new Galat(400, 'Kiriman tidak terbaca.'); }
-  if (!data || typeof data !== 'object') throw new Galat(400, 'Kiriman tidak terbaca.');
-  return data;
-}
-
-// ---------- sandi ----------
-const PUTARAN = 100_000; // batas PBKDF2 di Workers
-
-async function turunkan(sandi, garam, putaran) {
-  const kunci = await crypto.subtle.importKey('raw', enc.encode(sandi), 'PBKDF2', false, ['deriveBits']);
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: garam, iterations: putaran }, kunci, 256));
-}
-async function buatSandi(sandi) {
-  const garam = crypto.getRandomValues(new Uint8Array(16));
-  return `${PUTARAN}$${b64(garam)}$${b64(await turunkan(sandi, garam, PUTARAN))}`;
-}
-async function cocokSandi(sandi, simpanan) {
-  // Akun yang tidak ada tetap dihitung, supaya lamanya jawaban tidak membocorkan email terdaftar.
-  const [putaran, garam, hash] = (simpanan || `${PUTARAN}$${b64(new Uint8Array(16))}$${b64(new Uint8Array(32))}`).split('$');
-  const a = await turunkan(sandi, dariB64(garam), +putaran), b = dariB64(hash);
-  let beda = a.length ^ b.length;
-  for (let i = 0; i < a.length; i++) beda |= a[i] ^ b[i];
-  return beda === 0 && !!simpanan;
-}
-
-async function batasi(env, kunci, maks, lama) {
-  const kini = Date.now();
-  const r = await env.DB.prepare(`
-    INSERT INTO percobaan (kunci, jumlah, sampai) VALUES (?1, 1, ?2)
-    ON CONFLICT(kunci) DO UPDATE SET
-      jumlah = CASE WHEN percobaan.sampai < ?3 THEN 1 ELSE percobaan.jumlah + 1 END,
-      sampai = CASE WHEN percobaan.sampai < ?3 THEN ?2 ELSE percobaan.sampai END
-    RETURNING jumlah`).bind(await sha(kunci), kini + lama, kini).first();
-  if (r.jumlah > maks) throw new Galat(429, 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.');
-}
 
 // ---------- sesi ----------
 const kue = (req, nilai, umur) =>
@@ -94,10 +44,7 @@ async function siapa(req, env) {
 
 async function kredensial(req) {
   const { email, sandi, kode } = await bacaJson(req);
-  const e = String(email || '').trim().toLowerCase();
-  if (e.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Galat(400, 'Alamat email belum benar.');
-  if (typeof sandi !== 'string' || !sandi || sandi.length > 200) throw new Galat(400, 'Kata sandi belum diisi.');
-  return { email: e, sandi, kode };
+  return { ...rapikanKredensial(email, sandi), kode };
 }
 const cukupPanjang = sandi => { if (typeof sandi !== 'string' || sandi.length < 8 || sandi.length > 200) throw new Galat(400, 'Kata sandi minimal 8 huruf.'); };
 
@@ -110,8 +57,6 @@ function kodeBaru() {
   return k.match(/.{5}/g).join('-');
 }
 const hashKode = (akun, kode) => sha(`pulih|${akun}|${String(kode).toUpperCase().replace(/[^A-Z0-9]/g, '')}`);
-
-const ipDari = req => req.headers.get('cf-connecting-ip') || 'lokal';
 
 async function daftar(req, env) {
   if (env.DAFTAR !== 'buka') throw new Galat(403, 'Pendaftaran sedang ditutup.');
@@ -132,7 +77,8 @@ async function pulih(req, env) {
   await batasi(env, `pulih|${ipDari(req)}`, 20, 900_000);
   await batasi(env, `pulih|${email}`, 20, 3600_000);
   const akun = await env.DB.prepare('SELECT id, email FROM akun WHERE email = ?').bind(email).first(), baru = kodeBaru();
-  const [, r] = await env.DB.batch([
+  const [, , r] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM sambungan WHERE akun = (SELECT id FROM akun WHERE id = ?1 AND pulih = ?2)').bind(akun?.id || '', await hashKode(akun?.id, kode)),
     env.DB.prepare('DELETE FROM sesi WHERE akun = (SELECT id FROM akun WHERE id = ?1 AND pulih = ?2)').bind(akun?.id || '', await hashKode(akun?.id, kode)),
     env.DB.prepare('UPDATE akun SET sandi = ?3, pulih = ?4 WHERE id = ?1 AND pulih = ?2 RETURNING id')
       .bind(akun?.id || '', await hashKode(akun?.id, kode), await buatSandi(sandi), await hashKode(akun?.id, baru)),
@@ -155,16 +101,14 @@ async function amankan(req, env, akun) {
   await env.DB.batch([
     env.DB.prepare('UPDATE akun SET sandi = ? WHERE id = ?').bind(await buatSandi(sandi), akun.id),
     env.DB.prepare('DELETE FROM sesi WHERE akun = ?').bind(akun.id),
+    putuskanSemua(env, akun.id),
   ]);
   return mulaiSesi(req, env, akun);
 }
 
 async function masuk(req, env) {
   const { email, sandi } = await kredensial(req);
-  await batasi(env, `masuk|${ipDari(req)}`, 60, 900_000);
-  await batasi(env, `masuk|${ipDari(req)}|${email}`, 10, 900_000);
-  const akun = await env.DB.prepare('SELECT id, email, sandi FROM akun WHERE email = ?').bind(email).first();
-  if (!await cocokSandi(sandi, akun?.sandi)) throw new Galat(401, 'Email atau kata sandi salah.');
+  const akun = await cekMasuk(req, env, email, sandi);
   return mulaiSesi(req, env, akun);
 }
 
@@ -200,22 +144,7 @@ async function kirim(req, env, akun) {
     if (d.isi && enc.encode(d.isi).length > MAKS_ISI) throw new Galat(413, 'Satu catatan terlalu panjang.');
     id.add(d.id);
   }
-  const paket = JSON.stringify(data.map(d => ({ id: d.id, jenis: d.jenis, isi: d.hapus ? null : d.isi, hapus: d.hapus ? 1 : 0, dasar: d.dasar, kode: d.kode || '' })));
-  // Satu transaksi: nomor urut dan isinya selalu tersimpan bersama.
-  const [, tulis] = await env.DB.batch([
-    env.DB.prepare('UPDATE akun SET seq = seq + ? WHERE id = ?').bind(data.length, akun.id),
-    env.DB.prepare(`
-      INSERT INTO rekaman (akun, id, jenis, isi, hapus, rev, seq, jejak)
-      SELECT ?1, value ->> 'id', value ->> 'jenis', value ->> 'isi', value ->> 'hapus', (value ->> 'dasar') + 1,
-             (SELECT seq FROM akun WHERE id = ?1) - ?3 + key + 1, value ->> 'kode'
-      FROM json_each(?2) WHERE true
-      ON CONFLICT(akun, id) DO UPDATE SET
-        jenis = excluded.jenis, isi = excluded.isi, hapus = excluded.hapus, rev = excluded.rev, seq = excluded.seq,
-        jejak = substr(excluded.jejak || ',' || rekaman.jejak, 1, 160)
-      WHERE rekaman.rev = excluded.rev - 1
-      RETURNING id, rev`).bind(akun.id, paket, data.length),
-  ]);
-  const terima = tulis.results.map(r => ({ id: r.id, rev: r.rev }));
+  const terima = await tulisRekaman(env, akun.id, data);
   const ok = new Set(terima.map(r => r.id));
   const tolak = [...id].filter(x => !ok.has(x));
   let bentrok = [];
@@ -245,11 +174,21 @@ async function foto(req, env, akun, id) {
 
 async function rute(req, env) {
   const url = new URL(req.url), p = url.pathname, m = req.method;
+  // Dipanggil dari server perusahaan AI, tanpa cookie. mcp() memeriksa Origin dan tokennya sendiri.
+  if (p === '/api/mcp') return mcp(req, env);
+  if (p.startsWith('/.well-known/') && (m === 'GET' || m === 'HEAD')) return metadata(url);
   if (m !== 'GET') {
     // Cookie sudah SameSite=Strict; ini lapis kedua terhadap kiriman dari situs lain.
     const asal = req.headers.get('origin');
     if (asal && asal !== url.origin) throw new Galat(403, 'Asal permintaan tidak dikenal.');
   }
+  if (p === '/api/oauth/izin' && (m === 'GET' || m === 'POST')) return izin(req, env);
+  if (m === 'POST' && p === '/api/oauth/daftar') return daftarKlien(req, env);
+  if (m === 'POST' && p === '/api/oauth/token') return tukarToken(req, env);
+  if (m === 'POST' && p === '/api/oauth/cabut') return cabut(req, env);
+  if (p === '/api/sambungan' && (m === 'GET' || m === 'POST')) return sambungan(req, env, await siapa(req, env));
+  const s = /^\/api\/sambungan\/(s[0-9a-f]{24})$/.exec(p);
+  if (s && m === 'DELETE') return sambungan(req, env, await siapa(req, env), s[1]);
   if (m === 'POST' && p === '/api/daftar') return daftar(req, env);
   if (m === 'POST' && p === '/api/masuk') return masuk(req, env);
   if (m === 'POST' && p === '/api/pulih') return pulih(req, env);

@@ -1,7 +1,7 @@
 # Urus Diri
 
 Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan cerita harian.
-HTML, CSS, dan JavaScript biasa: tidak ada framework dan tidak ada proses build. Servernya Cloudflare Pages Functions dengan database D1.
+HTML, CSS, dan JavaScript biasa, tanpa framework. `npm run build` hanya menyalin berkas ke `dist/`, tidak mengubah isinya. Servernya Cloudflare Pages Functions dengan database D1.
 
 ## Menjalankan di komputer sendiri
 
@@ -32,9 +32,18 @@ Satu ide satu kiriman, seperti mengobrol dengan diri sendiri. Pintunya **Kolam i
 - **Dikunci:** `corat` dibuang supaya tidak ada jejak isinya, jadi catatannya menjadi catatan biasa.
 - Ketikan yang belum dikirim dititipkan di perangkat (toko `meta`, kunci `draf`) dan ikut tersimpan saat halamannya ditinggal.
 
+### Tag dan peta tag
+
+Ikon peta di halaman Catatan membuka gambar semua catatan dan tag (`#/tag`). Tarik garis dari catatan ke tag, atau sebaliknya, untuk memasang tagnya tanpa membuka catatan. Ketuk simpulnya untuk melepas tag, mengganti namanya, menghapusnya, atau membuka catatan. Tag juga ada di menu ⋯, dan bisa dicari di daftar catatan.
+
+- **Tag disimpan di catatannya** sebagai `tag: { '#kerja': 1 }`, jadi tag dari dua perangkat digabung satu per satu tanpa aturan baru. Server dan database tidak berubah.
+- **Tag baru belum tersimpan** sampai terhubung ke satu catatan. Huruf besar dan kecil dianggap sama.
+- **Catatan terkunci boleh bertag**, tapi tagnya tidak ikut diacak, sama seperti nama dan foldernya.
+- Yang ditampilkan paling banyak 200 catatan bertag dan 30 yang belum bertag. Sisanya muncul lewat kotak cari di peta itu.
+
 ### Kunci catatan
 
-Isinya diacak di perangkat dengan sandi kunci (PBKDF2 600.000 putaran, AES-256-GCM). Server hanya menerima acakannya, dan sandinya tidak disimpan di mana pun, jadi **kalau lupa, isinya tidak bisa dikembalikan**. Yang tidak ikut diacak: nama di daftar, folder, waktu, dan foto. Kalau dua perangkat mengubahnya bersamaan, kedua versi dibawa dan digabung saat kuncinya dibuka. Menghapus selamanya butuh sandinya; kalau lupa, buang saja ke Sampah dan catatannya terhapus sendiri setelah 30 hari. Versi sebelum dikunci bisa saja masih ada di cadangan otomatis D1 (Time Travel) sampai masanya habis.
+Isinya diacak di perangkat dengan sandi kunci (PBKDF2 600.000 putaran, AES-256-GCM). Server hanya menerima acakannya, dan sandinya tidak disimpan di mana pun, jadi **kalau lupa, isinya tidak bisa dikembalikan**. Yang tidak ikut diacak: nama di daftar, folder, tag, waktu, dan foto. Kalau dua perangkat mengubahnya bersamaan, kedua versi dibawa dan digabung saat kuncinya dibuka. Menghapus selamanya butuh sandinya; kalau lupa, buang saja ke Sampah dan catatannya terhapus sendiri setelah 30 hari. Versi sebelum dikunci bisa saja masih ada di cadangan otomatis D1 (Time Travel) sampai masanya habis.
 
 ### AI (pilihan, bawaannya mati)
 
@@ -48,7 +57,33 @@ Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu
 - **Menandai sekaligus.** Pengaturan → AI → "Pilih catatan yang rahasia" menampilkan semua catatan dan folder untuk dicentang.
 - **Obrolan tidak disimpan**, dan dibersihkan begitu salah satu catatan yang dibacanya dikunci, dibuang, atau ditandai.
 - Untuk Claude, `fallbacks` dinyalakan: kalau model utama menolak karena saringan keamanannya, model Claude lain mencoba menjawab.
-- Tidak memakai SDK karena aplikasi ini tidak punya proses build; permintaannya ditulis dengan `fetch`.
+- Tidak memakai SDK karena aplikasi ini tidak punya pembungkus pustaka; permintaannya ditulis dengan `fetch`.
+
+### Sambungkan ke Claude
+
+Claude bisa mencari, membaca, dan menambah catatan langsung dari obrolannya, memakai langganan Claude yang sudah ada. Butuh akun Urus Diri dan catatan yang sudah tersinkron.
+
+1. Di Urus Diri, buka Pengaturan → Sambungkan ke Claude, lalu ketuk **Salin alamat**. Alamatnya `https://urus-diri-sendiri.pages.dev/api/mcp`.
+2. Di [claude.ai](https://claude.ai) lewat browser, buka halaman Connectors, pilih **Add**, lalu **Add custom connector**. Tempel alamatnya, simpan, lalu pilih **Connect**.
+3. Halaman Urus Diri terbuka. Masuk dengan akunmu, baca izinnya, lalu ketuk **Izinkan**.
+4. Coba di obrolan: "Cari catatanku tentang rendang" atau "Simpan ini jadi catatan di Urus Diri".
+
+Sesudah itu Claude di HP juga bisa memakainya. Paket gratis Claude hanya boleh punya satu custom connector. Di paket Team dan Enterprise, pemilik organisasinya yang menambahkan lebih dulu. Di Claude Code:
+
+```
+claude mcp add --transport http urus-diri https://urus-diri-sendiri.pages.dev/api/mcp
+```
+
+Lalu ketik `/mcp` di dalamnya untuk masuk dan memberi izin.
+
+- **Yang boleh:** mencari, membaca, dan menambah catatan baru. Tidak ada alat untuk mengubah atau menghapus.
+- **Yang tidak pernah keluar:** catatan terkunci (termasuk judul dan keberadaannya), isi Sampah, foto, serta yang ditandai "Jangan dibaca AI". Aturannya satu dengan AI di dalam aplikasi, `boleh()` di `public/js/ai-data.js`, tapi dijalankan di server.
+- **Cerita harian, tugas, dan rutin** mati sampai dinyalakan di layar yang sama. Sakelarnya disimpan di akun dan berlaku untuk semua sambungan.
+- **Isi yang dibaca terkirim ke Anthropic**, atau ke perusahaan lain yang membuat aplikasi AI-nya.
+- **Yang dibaca adalah salinan di server.** Kunci atau tanda yang dipasang selagi offline baru berlaku sesudah tersinkron. Yang sudah telanjur dibaca Claude tetap ada di obrolannya.
+- **Memutus** lewat tombol Putuskan di layar yang sama, langsung berlaku. Mengganti atau memulihkan kata sandi juga memutus semuanya.
+
+Untuk yang mengurus kodenya: alamatnya server MCP (Streamable HTTP, versi 2026-07-28, 2025-11-25, dan 2025-06-18) dengan OAuth 2.1 dan PKCE. Aplikasi AI dikenali lewat dokumen klien (CIMD) atau pendaftaran otomatis. Token akses berlaku 1 jam, token segar 60 hari dan berganti tiap dipakai, dan yang disimpan hanya hash-nya. Halaman izinnya sengaja di bawah `/api/`, karena jalur lain dijawab service worker dengan halaman utama. Catatan baru masuk lewat `tulisRekaman`, jalan yang sama dengan sinkron biasa.
 
 ### Tulisan tanpa akun
 
@@ -60,13 +95,16 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 
 | Berkas | Isi |
 | --- | --- |
-| `src/index.js` | Server: akun, sinkron, foto |
+| `src/index.js`, `umum.js` | Server: akun, sinkron, foto, dan pembantu bersama |
+| `src/izin.js`, `halaman.js` | Sambungan AI: izin (OAuth), token, dan halaman masuk serta izinnya |
+| `src/mcp.js` | Sambungan AI: alat yang bisa dipakai Claude |
 | `public/js/simpan.js` | Penyimpanan di perangkat |
 | `public/js/sinkron.js` | Mesin sinkronisasi |
 | `public/js/editor.js`, `teks.js`, `naskah.js`, `cari.js` | Editor catatan dan cari di dalamnya |
+| `public/js/tag.js`, `peta.js`, `tata.js` | Tag, peta tag, dan penataan letaknya |
 | `public/js/kunci.js` | Pengacakan catatan terkunci |
 | `public/js/ai.js`, `ai-data.js`, `ai-kerja.js` | AI: penyedia, yang boleh dibaca dan alat cari, obrolan dan rapikan |
-| `public/js/tanya.js`, `rapikan.js`, `ai-atur.js` | Layar AI |
+| `public/js/tanya.js`, `rapikan.js`, `ai-atur.js`, `sambung.js` | Layar AI dan layar Sambungkan ke Claude |
 | `public/js/cerita.js`, `suara.js` | Cerita harian (`#/cerita` membukanya satu layar penuh) dan ucapan jadi tulisan. Suara hanya ada kalau aplikasi Android menyediakan `window.urusDiriSuara()` |
 | `public/js/corat.js`, `gelembung.js` | Layar corat-coret (`#/corat/…`), dan data gelembungnya: mencocokkan dengan `teks`, menggabungkan |
 | `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini, Diary, halaman masuk, pengaturan, impor |
@@ -92,6 +130,8 @@ python test/ui_cari.py
 python test/ui_kunci.py
 python test/ui_ai.py                # penyedia AI tiruan, tanpa kunci asli; butuh openssl. Juga: webkit / firefox
 python test/ui_ai_sinkron.py        # AI bertemu sinkron: dua perangkat, offline, ganti akun
+python test/ui_sambung.py           # Sambungkan ke Claude: halaman izin, service worker, dua perangkat
+python test/ui_peta.py              # tag dan peta tag. Juga: webkit / firefox
 python test/ui_foto.py              # butuh pip install pillow
 python test/ui_panjang.py 2000 6    # 2.000 baris, CPU diperlambat 6 kali
 python test/ui_kacau.py 11 30       # tiga perangkat menulis dan memakai AI tiruan sambil sinyal putus-putus: benih, detik.

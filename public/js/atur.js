@@ -4,6 +4,7 @@ import * as s from './simpan.js';
 import { status, saatStatus, keluar, amankan, kirimDulu, jadwal } from './sinkron.js';
 import { bukaImpor } from './impor.js';
 import { aiNyala, olehAi, ringkasAi, bukaAturAi } from './ai-atur.js';
+import { bukaSambung } from './sambung.js';
 import { caraCerita } from './cerita.js';
 import { $, el, dialog, tanya, kabar, tgl, fmt } from './ui.js';
 
@@ -46,7 +47,7 @@ function bukaAman(ganti) {
     try {
       const kode = await amankan(lama.i.value, ganti ? baru.i.value : undefined);
       d.close();
-      if (kode) tampilKode(kode, s.meta.akun.email, 'Kode pemulihan baru', true); else kabar('Kata sandi diganti. Perangkat lain perlu masuk lagi.');
+      if (kode) tampilKode(kode, s.meta.akun.email, 'Kode pemulihan baru', true); else kabar('Kata sandi diganti. Perangkat lain dan sambungan ke Claude perlu masuk lagi.');
     } catch (x) { galat.textContent = pesanGalat(x); galat.hidden = false; } finally { kirim.disabled = false; }
   } }, el('h2', {}, ganti ? 'Ganti kata sandi' : 'Kode pemulihan baru'), !ganti && el('p', {}, 'Kode yang lama tidak berlaku lagi.'), lama.wadah, ganti && baru.wadah, galat,
   el('div', { class: 'tombol' }, el('button', { type: 'button', class: 'garis', onclick: () => d.close() }, 'Batal'), kirim)));
@@ -85,9 +86,11 @@ export function bukaAturan() {
       ...(window.urusAndroid?.aturan() || []),
       el('section', {}, el('h2', {}, 'AI'), el('p', {}, aiNyala() ? `Menyala, memakai ${ringkasAi()}.` : 'Mati. Kalau dinyalakan, kamu bisa bertanya tentang isi catatanmu dan minta tulisan dirapikan. Tidak wajib.'),
         el('button', { type: 'button', class: 'garis', id: 'atur-ai', onclick: () => bukaAturAi(() => { if (d.open) gambar(); }) }, aiNyala() ? 'Atur AI' : 'Siapkan AI')),
+      el('section', {}, el('h2', {}, 'Sambungkan ke Claude'), el('p', {}, 'Pakai catatanmu dari aplikasi Claude: mencari, membaca, dan menambah catatan baru. Tidak wajib.'),
+        el('button', { type: 'button', class: 'garis', id: 'atur-sambung', onclick: bukaSambung }, 'Atur sambungan')),
       el('section', {}, el('h2', {}, 'Tulisanmu disimpan di mana'), el('ul', { class: 'poin' },
         el('li', {}, 'Selalu di perangkat ini. Kalau punya akun, salinannya juga ada di server aplikasi ini.'),
-        el('li', {}, aiNyala() ? `Tidak ada iklan. Karena AI menyala, bagian catatan yang dibutuhkan dikirim ke ${olehAi()} setiap kali kamu bertanya atau merapikan tulisan. Selain itu, tidak ada yang dikirim ke layanan lain.` : 'Tidak ada iklan, dan isinya tidak dikirim ke layanan lain. Itu hanya berubah kalau kamu sendiri menyalakan AI.'),
+        el('li', {}, aiNyala() ? `Tidak ada iklan. Karena AI menyala, bagian catatan yang dibutuhkan dikirim ke ${olehAi()} setiap kali kamu bertanya atau merapikan tulisan. Kalau kamu menyambungkan Claude, catatan yang dibacanya juga terkirim. Selain itu, tidak ada yang dikirim ke layanan lain.` : 'Tidak ada iklan, dan isinya tidak dikirim ke layanan lain. Itu hanya berubah kalau kamu sendiri menyalakan AI atau menyambungkan Claude.'),
         el('li', {}, 'Tanpa akun, siapa pun yang memegang perangkat ini bisa membacanya, seperti buku catatan. Di server, orang lain butuh kata sandi atau kode pemulihanmu. Pengelola server secara teknis masih bisa, kecuali catatan yang kamu kunci.'),
         el('li', {}, 'Yang rahasia bisa dikunci dari menu ⋯ di catatannya.'),
         el('li', {}, 'Bisa kamu ambil semua kapan saja lewat “Unduh cadangan” di bawah.'))),

@@ -9,6 +9,7 @@ import { muatAi } from './ai-atur.js';
 import { iniKolam } from './gelembung.js';
 import { siapkanCorat, bukaCorat, tutupCorat, ambilTitipan } from './corat.js';
 import { siapkanTanya, bukaTanya, tutupTanya } from './tanya.js';
+import { siapkanPeta, bukaPeta, tutupPeta } from './peta.js';
 import { $, el, kabar } from './ui.js';
 
 const lebar = matchMedia('(min-width: 860px)');
@@ -20,26 +21,28 @@ function rute() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   if (bagian === 'masuk' || bagian === 'daftar') {
     document.body.dataset.layar = 'masuk';
-    tutupHari(); tutupTanya(); tutupCorat(); catatan.bukaCatatan(null);
+    tutupHari(); tutupTanya(); tutupCorat(); tutupPeta(); catatan.bukaCatatan(null);
     return bukaMasuk(bagian, asal);
   }
   tutupMasuk();
-  const layar = bagian === 'tanya' || bagian === 'corat' && id ? bagian : bagian !== 'catatan' ? 'hari' : id ? 'catatan' : 'daftar';
+  const layar = ['tanya', 'tag'].includes(bagian) || bagian === 'corat' && id ? bagian : bagian !== 'catatan' ? 'hari' : id ? 'catatan' : 'daftar';
   document.body.dataset.layar = layar;
   if (layar !== 'tanya') tutupTanya();
   if (layar !== 'corat') tutupCorat();
+  if (layar !== 'tag') tutupPeta();
   if (layar === 'corat') { tutupHari(); catatan.bukaCatatan(null); bukaCorat(id); }
   else if (layar === 'tanya') { tutupHari(); catatan.bukaCatatan(null); bukaTanya(); }
+  else if (layar === 'tag') { tutupHari(); catatan.bukaCatatan(null); bukaPeta(); }
   else if (layar === 'hari') {
     catatan.bukaCatatan(null);
     bukaHari(/^\d{4}-\d\d-\d\d$/.test(id || '') ? id : undefined, bagian === 'cerita');
   } else { tutupHari(); catatan.bukaCatatan(id || null); }
-  if (layar !== 'catatan' && layar !== 'corat') asal = layar === 'hari' ? bagian === 'cerita' ? '#/hari' : location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : '#/catatan';
+  if (layar !== 'catatan' && layar !== 'corat') asal = layar === 'hari' ? bagian === 'cerita' ? '#/hari' : location.hash || '#/hari' : layar === 'tanya' ? '#/tanya' : layar === 'tag' ? '#/tag' : '#/catatan';
   if (layar !== 'catatan') dariCorat = null; else if (lalu.startsWith('#/corat/')) dariCorat = lalu.endsWith('/' + id) ? null : lalu;
   // Topik yang dimulai dari Kolam ide kembali ke sana, juga sesudah mampir ke salah satu catatannya.
   if (layar === 'corat' && !iniKolam(id)) { if (iniKolam(lalu.split('/')[2])) dariKolam = lalu; else if (!lalu.startsWith('#/catatan/')) dariKolam = null; } else if (layar !== 'catatan') dariKolam = null;
   lalu = location.hash;
-  const namaAsal = asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : 'Hari ini', balik = (k, ke, nama) => { $(k).href = ke || asal; $(k + ' span').textContent = ke ? nama : namaAsal; };
+  const namaAsal = asal === '#/catatan' ? 'Catatan' : asal === '#/tanya' ? 'Tanya' : asal === '#/tag' ? 'Peta tag' : 'Hari ini', balik = (k, ke, nama) => { $(k).href = ke || asal; $(k + ' span').textContent = ke ? nama : namaAsal; };
   balik('#kembali', dariCorat, iniKolam(dariCorat?.split('/')[2]) ? 'Kolam ide' : 'Corat-coret'); balik('#ct-kembali', dariKolam, 'Kolam ide');
   document.querySelectorAll('[data-ke]').forEach(a => a.dataset.ke === (layar === 'hari' || layar === 'tanya' ? layar : 'catatan') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   catatan.gambarDaftar();
@@ -71,7 +74,7 @@ async function jalankan() {
     return;
   }
   await sapa();
-  catatan.siapkan(); siapkanHari(); siapkanTanya(); siapkanCorat();
+  catatan.siapkan(); siapkanHari(); siapkanTanya(); siapkanCorat(); siapkanPeta();
   await muatAi().catch(console.error);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) muatAi().catch(() => {}); });       // mungkin diubah di tab lain
   addEventListener('hashchange', rute);

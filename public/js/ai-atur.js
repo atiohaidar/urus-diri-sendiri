@@ -30,7 +30,7 @@ const namaModel = (id, m) => PENYEDIA[id].saran.find(([x]) => x === m)?.[1] || m
 export const ringkasAi = () => aiNyala() ? `${namaAi()}, model ${namaModel(isi.aktif, isi.per[isi.aktif].model).split(',')[0]}` : '';
 
 /** Satu daftar untuk menandai banyak catatan sekaligus, tanpa membukanya satu-satu. */
-function pilihRahasia() {
+export function pilihRahasia() {
   const daftar = el('div', { class: 'daftar-rahasia' }), kosong = el('p', { class: 'redup', hidden: true }, 'Tidak ada yang cocok.');
   const r = [...semua.values()], folder = r.filter(x => x.jenis === 'folder').sort((a, b) => a.isi.nama.localeCompare(b.isi.nama));
   const catatan = r.filter(x => x.jenis === 'catatan' && !x.isi.buang && !x.isi.kunci).sort((a, b) => b.isi.diubah - a.isi.diubah);

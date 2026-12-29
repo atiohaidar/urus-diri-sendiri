@@ -38,6 +38,7 @@
     <symbol id="i-kunci" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
     <symbol id="i-kirim" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
     <symbol id="i-kamera" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.300"/></symbol>
+    <symbol id="i-peta" viewBox="0 0 24 24"><path d="M7.700 10.700l7.600-3.900M7.700 13.300l7.600 3.900"/><circle cx="5.500" cy="12" r="2.500"/><circle cx="17.500" cy="5.700" r="2.500"/><circle cx="17.500" cy="18.300" r="2.500"/></symbol>
     <symbol id="i-salin" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
   </defs>
 </svg>
@@ -57,6 +58,7 @@
       <h1 id="nama-map"></h1>
       <button class="ikon-btn" id="map-lain" type="button" aria-label="Atur folder ini" hidden><svg class="ikon"><use href="#i-lain"/></svg></button>
       <span class="sela"></span>
+      <a class="ikon-btn" id="buka-peta" href="#/tag" aria-label="Peta tag" title="Peta tag"><svg class="ikon"><use href="#i-peta"/></svg></a>
       <button class="ikon-btn hp buka-atur" type="button" aria-label="Pengaturan"><span class="ket"></span><svg class="ikon"><use href="#i-atur"/></svg><span class="titik"></span></button>
     </header>
     <label class="cari"><svg class="ikon"><use href="#i-cari"/></svg><input id="cari" type="search" placeholder="Cari di semua catatan" autocomplete="off" enterkeyhint="search" aria-label="Cari catatan" title="Ctrl+K"></label>
@@ -108,6 +110,7 @@
   </article>
   <article class="hari" id="hari" hidden></article>
   <article class="obrolan" id="tanya" hidden></article>
+  <article class="peta" id="peta" hidden aria-label="Peta tag"></article>
   <article class="corat" id="corat" hidden aria-label="Corat-coret"></article>
 </main>
 <section class="masuk" id="masuk" aria-label="Akun"></section>
