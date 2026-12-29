@@ -21,6 +21,16 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 - Sebelum bagian yang agak panjang terhapus, isi lamanya disimpan di perangkat itu (menu ⋯ → Versi sebelumnya, paling banyak 20 per catatan).
 - Foto dikecilkan di perangkat sebelum disimpan, umumnya 120–250 KB, lalu masuk ke D1.
 
+### Hemat kuota
+
+- **Ditinggal atau ditutup: tidak ada permintaan sama sekali**, kecuali mengirim yang belum terkirim. Aplikasi Android menambah satu sinkron tiap empat jam, supaya pengingat dari perangkat lain ikut berbunyi.
+- **Menulis:** perubahan pertama langsung dikirim, berikutnya dikumpulkan paling cepat tiap 15 detik dan dipadatkan (gzip, header `x-padat`). Saat halaman atau catatannya ditinggal, sisanya langsung dikirim.
+- **Tulisan sendiri tidak diunduh balik.** Server mengirim `sampai` kalau tidak ada perubahan lain di antaranya; kalau ada, perangkat menariknya.
+- **Memeriksa perubahan dari perangkat lain:** 15 detik, lalu makin jarang sampai 5 menit selama tidak ada yang baru. Kembali rapat begitu ada perubahan atau aplikasinya dibuka lagi, dan langsung memeriksa kalau layar disentuh sesudah semenit didiamkan.
+- **Versi baru** hanya mengunduh berkas yang isinya berubah, dicocokkan dengan sidik di `sw.js`.
+
+`python test/kuota.py` mengukur semuanya.
+
 ### Corat-coret
 
 Satu ide satu kiriman, seperti mengobrol dengan diri sendiri. Pintunya **Kolam ide** di Hari ini: satu corat-coret umum dengan ID tetap (`c-kolam`), jadi semua perangkat mengisi kolam yang sama, juga kalau dimulai saat offline. Kalau dikunci, dibuang, atau penuh, kolam berikutnya dimulai (`c-kolam-2`, lihat `kolamKini`). Corat-coret untuk satu topik dimulai dari "Topik baru" di dalamnya. Hasilnya catatan biasa dengan satu data tambahan:
@@ -131,6 +141,8 @@ Uji layar butuh `pip install playwright` (sekali `playwright install`) dan serve
 ```
 python test/ui_editor.py            # atau: ui_editor.py webkit / firefox
 python test/ui_sinkron.py
+python test/ui_hemat.py            # kapan server dihubungi, dan kapan tidak
+python test/kuota.py               # hitung kuota yang lewat, sekitar satu menit
 python test/ui_lain.py
 python test/ui_cerita.py
 python test/ui_kolam.py             # Kolam ide

@@ -121,6 +121,7 @@ object Server {
     ): String {
         val p = Simpan.sinkron(c)
         val h = URL(BuildConfig.ASAL + jalur).openConnection() as HttpURLConnection
+        var tuntas = false
         try {
             h.requestMethod = metode
             h.connectTimeout = 15_000
@@ -138,9 +139,12 @@ object Server {
             val kode = h.responseCode
             if (kode == 401) throw PerluMasuk()
             if (kode !in 200..299) throw IOException("HTTP $kode")
-            return h.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
+            val isi = h.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
+            tuntas = true
+            return isi
         } finally {
-            h.disconnect()
+            // Yang tuntas dibiarkan: permintaan berikutnya memakai sambungan yang sama, tanpa salaman TLS lagi.
+            if (!tuntas) h.disconnect()
         }
     }
 

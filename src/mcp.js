@@ -354,7 +354,7 @@ async function simpanBaru(env, pemilik, { jenis, awalan, ciri, isi, utuh }) {
   const waktu = Math.floor(Date.now() / 600_000);
   const sidik = (await sha(`tambah|${jenis}|${pemilik.id}|${waktu}|${ciri}`)).replace(/\W/g, '').slice(0, 20);
   const id = awalan + sidik;
-  if ((await tulis(id)).length) return id;
+  if ((await tulis(id)).terima.length) return id;
   const lama = await env.DB.prepare('SELECT jenis, isi, hapus FROM rekaman WHERE akun = ? AND id = ?')
     .bind(pemilik.akun, id)
     .first();

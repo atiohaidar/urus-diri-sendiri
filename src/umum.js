@@ -20,8 +20,29 @@ export const json = (data, status = 200, kepala = {}) =>
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...kepala },
   });
 
+/**
+ * Isi permintaan sebagai teks. Perangkat boleh memadatkannya (gzip, ditandai `x-padat`) supaya hemat kuota.
+ * Batasnya dihitung selagi dibuka, jadi kiriman kecil yang mengembang jadi raksasa berhenti di tengah.
+ */
+async function bacaTeks(req, maks) {
+  if (req.headers.get('x-padat') !== 'gzip' || !req.body) return req.text();
+  const potongan = [];
+  let besar = 0;
+  try {
+    for await (const p of req.body.pipeThrough(new DecompressionStream('gzip'))) {
+      besar += p.byteLength;
+      if (besar > maks) break;
+      potongan.push(p);
+    }
+  } catch {
+    throw new Galat(400, 'Kiriman tidak terbaca.');
+  }
+  if (besar > maks) throw new Galat(413, 'Kiriman terlalu besar.');
+  return new Blob(potongan).text();
+}
+
 export async function bacaJson(req, maks = 10_000) {
-  const teks = await req.text();
+  const teks = await bacaTeks(req, maks);
   if (enc.encode(teks).length > maks) throw new Galat(413, 'Kiriman terlalu besar.');
   let data;
   try {
@@ -94,7 +115,8 @@ export function rapikanKredensial(email, sandi) {
 
 /**
  * Tulis rekaman dengan aturan revisi: hanya diterima kalau `dasar` sama dengan revisi terakhir di server.
- * Satu transaksi, jadi nomor urut dan isinya selalu tersimpan bersama. Mengembalikan yang diterima: [{ id, rev }].
+ * Satu transaksi, jadi nomor urut dan isinya selalu tersimpan bersama. Mengembalikan yang diterima: [{ id, rev }],
+ * dan `seq`: nomor urut akun sesudah kiriman ini.
  */
 export async function tulisRekaman(env, akun, data) {
   const paket = JSON.stringify(
@@ -107,8 +129,8 @@ export async function tulisRekaman(env, akun, data) {
       kode: d.kode || '',
     })),
   );
-  const [, tulis] = await env.DB.batch([
-    env.DB.prepare('UPDATE akun SET seq = seq + ? WHERE id = ?').bind(data.length, akun),
+  const [urut, tulis] = await env.DB.batch([
+    env.DB.prepare('UPDATE akun SET seq = seq + ? WHERE id = ? RETURNING seq').bind(data.length, akun),
     env.DB.prepare(
       `
       INSERT INTO rekaman (akun, id, jenis, isi, hapus, rev, seq, jejak)
@@ -122,5 +144,5 @@ export async function tulisRekaman(env, akun, data) {
       RETURNING id, rev`,
     ).bind(akun, paket, data.length),
   ]);
-  return tulis.results.map(r => ({ id: r.id, rev: r.rev }));
+  return { terima: tulis.results.map(r => ({ id: r.id, rev: r.rev })), seq: urut.results[0]?.seq };
 }

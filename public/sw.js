@@ -1,21 +1,41 @@
 // Menyimpan kerangka aplikasi supaya terbuka seketika, juga tanpa internet.
 // VERSI dan BERKAS diisi oleh `npm run versi`; jangan diubah manual.
-const VERSI = '0f989b9a7e';
+const VERSI = '5384f7b247';
 // prettier-ignore
-const BERKAS = ["/gaya.css","/ikon-192.png","/ikon-512.png","/","/js/ai-atur.js","/js/ai-data.js","/js/ai-kerja.js","/js/ai.js","/js/android.js","/js/atur.js","/js/cari.js","/js/catatan.js","/js/cerita.js","/js/corat.js","/js/editor.js","/js/gabung.js","/js/gelembung.js","/js/hari.js","/js/impor.js","/js/kunci.js","/js/masuk.js","/js/naskah.js","/js/peta.js","/js/rapikan.js","/js/riwayat.js","/js/sambung.js","/js/simpan.js","/js/sinkron.js","/js/suara.js","/js/tag.js","/js/tanggal.js","/js/tanya.js","/js/tata.js","/js/teks.js","/js/tema.js","/js/ui.js","/js/utama.js","/manifest.webmanifest"];
+const BERKAS = {"/gaya.css":"d78a824adbf52b4d","/ikon-192.png":"2abd949235c6bf61","/ikon-512.png":"cf58181f3aa96860","/":"52725972f31e2945","/js/ai-atur.js":"6bffdf4cb1733a4d","/js/ai-data.js":"0688ae92e92521e0","/js/ai-kerja.js":"bce7e186d0b86bed","/js/ai.js":"ea9fe2a17295cc4e","/js/android.js":"2cdb92f95993a4d8","/js/atur.js":"668306583dda266b","/js/cari.js":"4fc9bbff73874017","/js/catatan.js":"6c7126b350b887f7","/js/cerita.js":"613a639a1b7ad75a","/js/corat.js":"c30b60c2cb0e0786","/js/editor.js":"e1a563f79fa3f8e9","/js/gabung.js":"61a9b62abd874dc7","/js/gelembung.js":"738a051f8dad855e","/js/hari.js":"f47e14da42aea7f6","/js/impor.js":"80a8cda68affeebf","/js/kunci.js":"cf416d895412cfe3","/js/masuk.js":"78a7618ba1000d76","/js/naskah.js":"f3cc2f107a68767b","/js/peta.js":"4e2db9016a972249","/js/rapikan.js":"a9ab88a975c7fdf5","/js/riwayat.js":"7086926200e007a0","/js/sambung.js":"a70325ede2f6c809","/js/simpan.js":"79346e5c725234f0","/js/sinkron.js":"dfaa4fbb1222811f","/js/suara.js":"acb88c3fef2a23da","/js/tag.js":"b250ddaf297f2f98","/js/tanggal.js":"4979827de7c328e2","/js/tanya.js":"2e6f9b478dd87b98","/js/tata.js":"4bf674015f4c5f5f","/js/teks.js":"af91b8e712eb298c","/js/tema.js":"86a5a93f86d98eb4","/js/ui.js":"71e360a7d7cdecff","/js/utama.js":"19ebc61e44c21643","/manifest.webmanifest":"e6f9e5b1f01057ac"};
 const NAMA = 'urus-diri-' + VERSI;
 const HURUF = 'urus-diri-huruf';
 
 // Alamat ini dulu dipakai aplikasi lama. Kerangkanya masih tersimpan di HP, jadi langsung gantikan dan bersihkan.
 const dariLama = async () => (await caches.keys()).some(n => n.startsWith('workbox-'));
 
+const sidik = async r =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))]
+    .slice(0, 8)
+    .map(x => x.toString(16).padStart(2, '0'))
+    .join('');
+
+/** Pasang satu berkas: disalin dari versi yang sudah ada kalau isinya persis sama, selain itu baru diunduh. */
+async function pasang(baru, lama, [alamat, harap]) {
+  for (const c of lama) {
+    const r = await c.match(alamat);
+    if (r && (await sidik(r.clone())) === harap) return baru.put(alamat, r);
+  }
+  // no-cache: tetap ditanyakan ke server, tapi yang barusan diunduh halamannya tidak diunduh dua kali.
+  const r = await fetch(new Request(alamat, { cache: 'no-cache' }));
+  if (!r.ok) throw new Error(alamat + ' ' + r.status);
+  return baru.put(alamat, r);
+}
+
 self.addEventListener('install', e =>
   e.waitUntil(
-    caches
-      .open(NAMA)
-      .then(c => c.addAll(BERKAS.map(b => new Request(b, { cache: 'reload' }))))
-      .then(dariLama)
-      .then(l => l && skipWaiting()),
+    (async () => {
+      const nama = (await caches.keys()).filter(n => n.startsWith('urus-diri-') && n !== NAMA && n !== HURUF);
+      const lama = await Promise.all(nama.map(n => caches.open(n)));
+      const baru = await caches.open(NAMA);
+      await Promise.all(Object.entries(BERKAS).map(b => pasang(baru, lama, b)));
+      if (await dariLama()) skipWaiting();
+    })(),
   ),
 );
 self.addEventListener('activate', e =>

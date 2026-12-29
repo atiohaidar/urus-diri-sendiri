@@ -191,7 +191,7 @@ async function ambil(req, env, akun) {
 }
 
 async function kirim(req, env, akun) {
-  const { data } = await bacaJson(req, MAKS_KIRIM);
+  const { data, sejak } = await bacaJson(req, MAKS_KIRIM);
   if (!Array.isArray(data) || !data.length || data.length > 200) throw new Galat(400, 'Kiriman tidak terbaca.');
   const id = new Set();
   for (const d of data) {
@@ -209,7 +209,7 @@ async function kirim(req, env, akun) {
     if (d.isi && enc.encode(d.isi).length > MAKS_ISI) throw new Galat(413, 'Satu catatan terlalu panjang.');
     id.add(d.id);
   }
-  const terima = await tulisRekaman(env, akun.id, data);
+  const { terima, seq } = await tulisRekaman(env, akun.id, data);
   const ok = new Set(terima.map(r => r.id));
   const tolak = [...id].filter(x => !ok.has(x));
   let bentrok = [];
@@ -220,7 +220,10 @@ async function kirim(req, env, akun) {
         .all()
     ).results;
   }
-  return json({ terima, bentrok });
+  // Perangkat ini sudah tahu semuanya sampai tepat sebelum kirimannya sendiri: penunjuknya boleh langsung maju,
+  // jadi ia tidak perlu mengunduh lagi tulisan yang baru saja ia kirim.
+  const sampai = !tolak.length && sejak === seq - data.length ? seq : undefined;
+  return json({ terima, bentrok, sampai });
 }
 
 // ---------- foto ----------
