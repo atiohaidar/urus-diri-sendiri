@@ -19,7 +19,11 @@ class Perantara(BaseHTTPRequestHandler):
         badan = self.rfile.read(int(self.headers.get('content-length') or 0))
         naik = len(self.raw_requestline) + len(bytes(self.headers)) + len(badan)
         k = http.client.HTTPConnection(TUJUAN.hostname, TUJUAN.port, timeout=30)
-        kepala = {a: v for a, v in self.headers.items() if self.path not in ganti or a.lower() not in ('if-none-match', 'accept-encoding')}
+        kepala = {
+            a: v
+            for a, v in self.headers.items()
+            if self.path not in ganti or a.lower() not in ('if-none-match', 'accept-encoding')
+        }
         k.request(self.command, self.path, badan or None, kepala)
         r = k.getresponse()
         isi = r.read()
@@ -186,6 +190,30 @@ with browser() as b:
         "caches.open('urus-diri-ujibaru').then(async c=>[(await c.keys()).length, await (await c.match('/js/ui.js')).text()])"
     )
     cek('versi baru lengkap', n[0] == baca('sw.js').count(b'":"') and n[1].endswith('// versi baru\n'), n[0])
+
+    # Sesaat sesudah tayang, server bisa masih mengirim berkas lama padahal sw.js sudah baru: jangan terpasang campuran.
+    kedua = ganti['/js/ui.js']
+    ketiga = kedua + b'// versi ketiga\n'
+    ganti['/sw.js'] = (
+        ganti['/sw.js']
+        .replace(b'ujibaru', b'ujitiga')
+        .replace(sidik(kedua), sidik(ketiga))
+        .replace(b"'localhost'", b"'bukan-ini'")
+    )
+    terpasang = """caches.open('urus-diri-ujitiga').then(async c=>[!!await c.match('/js/ui.js'),
+        !!(await navigator.serviceWorker.ready).active, (await c.keys()).length])"""
+    for _ in range(2):
+        try:
+            g.evaluate('navigator.serviceWorker.ready.then(r=>r.update()).then(()=>1)')
+        except Exception:
+            pass
+        time.sleep(1.5)
+        if ganti['/js/ui.js'] is kedua:
+            h = g.evaluate(terpasang)
+            cek('berkas lama saat tayang: tidak dipasang, versi yang ada tetap jalan', h[:2] == [False, True], h)
+            ganti['/js/ui.js'] = ketiga
+    h = g.evaluate(terpasang)
+    cek('sesudah berkasnya benar: terpasang lengkap', h == [True, True, n[0]], h)
 
     # Yang penting: hematnya tidak boleh mengorbankan isinya.
     h = perangkat(b, hp=True)

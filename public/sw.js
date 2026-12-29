@@ -24,13 +24,16 @@ async function pasang(baru, lama, [alamat, harap]) {
   // no-cache: tetap ditanyakan ke server, tapi yang barusan diunduh halamannya tidak diunduh dua kali.
   const r = await fetch(new Request(alamat, { cache: 'no-cache' }));
   if (!r.ok) throw new Error(alamat + ' ' + r.status);
+  // Sesaat sesudah tayang, sebagian berkas lama masih bisa terkirim. Jangan pasang campuran dua versi: batalkan,
+  // versi yang sekarang tetap dipakai, dan browser mencoba lagi nanti. (Di komputer sendiri akhir barisnya bisa beda.)
+  if (location.hostname !== 'localhost' && (await sidik(r.clone())) !== harap) throw new Error(alamat + ' belum baru');
   return baru.put(alamat, r);
 }
 
 self.addEventListener('install', e =>
   e.waitUntil(
     (async () => {
-      const nama = (await caches.keys()).filter(n => n.startsWith('urus-diri-') && n !== NAMA && n !== HURUF);
+      const nama = (await caches.keys()).filter(n => n.startsWith('urus-diri-') && n !== HURUF);
       const lama = await Promise.all(nama.map(n => caches.open(n)));
       const baru = await caches.open(NAMA);
       await Promise.all(Object.entries(BERKAS).map(b => pasang(baru, lama, b)));
