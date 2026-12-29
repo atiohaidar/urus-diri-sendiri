@@ -3,7 +3,7 @@
 import * as s from './simpan.js';
 import { status, saatStatus, pengait } from './sinkron.js';
 import { kanon } from './gabung.js';
-import { terjawab, caraCerita } from './cerita.js';
+import { terjawab, bermomen, caraCerita, semuaPilihan, jawabDariKabar } from './cerita.js';
 import { $, el, kabar, tgl, fmt } from './ui.js';
 
 const jembatan = window.AndroidUrusDiri, menunggu = new Map();
@@ -84,8 +84,10 @@ const serahkan = () => antre = antre.then(async () => {
     const id = 'hari-' + c.tanggal, isi = s.semua.get(id)?.isi || {};
     if (s.semua.has(c.rutin) && !isi.cek?.[c.rutin]) await s.tulis(id, 'hari', { ...isi, cek: { ...isi.cek, [c.rutin]: 1 } });
   }
+  const jawaban = a.jawaban || [];          // aplikasi versi lama belum mengirimnya
+  for (const j of jawaban) await jawabDariKabar(j);
   // Baru dibuang dari titipan setelah semuanya benar-benar tersimpan di sini.
-  if (beres.length || a.centang.length) await minta('diambil', { titipan: beres, centang: a.centang.length });
+  if (beres.length || a.centang.length || jawaban.length) await minta('diambil', { titipan: beres, centang: a.centang.length, jawaban: jawaban.length });
 }).catch(e => console.warn('Titipan belum terambil:', e));
 
 pengait.sebelum = async () => {
@@ -123,7 +125,7 @@ function lapor() {
     if (isi.kunci) kunci.add(namaKunci(isi.kunci));
     if (jenis === 'rutin' && isi.jam && (!isi.arsip || isi.arsip > kini)) rutin.push({ id, nama: isi.nama, jam: isi.jam, hari: isi.hari || [], mulai: isi.mulai || '', arsip: isi.arsip || '', ingat: isi.ingat || 'notif' });
   }
-  const k = { akun: akun || '', sampai: s.meta.sampai, rutin, cek: { tanggal: kini, sudah: Object.keys(hari.cek || {}), terisi: terjawab(hari) }, cerita: caraCerita() !== 'sembunyi', kunci: [...kunci] }, teks = JSON.stringify(k);
+  const k = { akun: akun || '', sampai: s.meta.sampai, rutin, cek: { tanggal: kini, sudah: Object.keys(hari.cek || {}), terisi: terjawab(hari), bercerita: bermomen(hari) || !!hari.lewat }, cerita: caraCerita() !== 'sembunyi', pilihan: semuaPilihan().slice(0, 8), kunci: [...kunci] }, teks = JSON.stringify(k);
   if (teks !== keadaanLalu) { keadaanLalu = teks; minta('keadaan', k).catch(() => { keadaanLalu = null; }); }
 }
 const laporNanti = () => { clearTimeout(pewaktu); pewaktu = setTimeout(lapor, 1000); };

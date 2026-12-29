@@ -11,7 +11,7 @@ class Perlu(Exception): pass
 class Aplikasi:
     """Bagian Kotlin-nya: titipan, paket, dan tarikan bertahan walau layarnya mati."""
     def __init__(self, b):
-        self.titipan, self.tarikan, self.kiriman, self.k, self.kue, self.centang, self.n, self.mode, self.lapor, self.teks_suara = {}, [], None, {}, '', [], 0, 'ok', collections.Counter(), ''
+        self.titipan, self.tarikan, self.kiriman, self.k, self.kue, self.centang, self.n, self.mode, self.lapor, self.teks_suara = {}, [], None, {}, '', [], 0, 'ok', collections.Counter(), ''; self.jawaban = []
         self.c = b.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, locale='id-ID', timezone_id='Asia/Jakarta')
         self.c.expose_binding('__asli', lambda _, t: self.jawab(json.loads(t)))
         self.c.add_init_script("window.AndroidUrusDiri={postMessage(t){__asli(t).then(d=>d&&this.onmessage({data:d}))}}")
@@ -30,8 +30,8 @@ class Aplikasi:
             if p['akun'] != self.k.get('akun'): self.kiriman = None; self.tarikan = []
             self.k = p; self.halaman()
         elif a == 'keluar': self.k = {}; self.kiriman = None; self.tarikan = []
-        elif a == 'ambil': h = {'tarikan': [{'sejak': x, 'isi': t} for x, _, t in self.halaman()], 'titipan': list(self.titipan.values()), 'centang': self.centang}
-        elif a == 'diambil': [self.titipan.pop(i, None) for i in p['titipan']]; self.centang = self.centang[p['centang']:]
+        elif a == 'ambil': h = {'tarikan': [{'sejak': x, 'isi': t} for x, _, t in self.halaman()], 'titipan': list(self.titipan.values()), 'centang': self.centang, 'jawaban': self.jawaban}
+        elif a == 'diambil': [self.titipan.pop(i, None) for i in p['titipan']]; self.centang = self.centang[p['centang']:]; self.jawaban = self.jawaban[p['jawaban']:]
         elif a == 'lepaskan': self.kiriman = None
         elif a == 'titip': self.kiriman = p; hitung['paket dititipkan'] += 1
         elif a == 'kembali': return None
@@ -96,6 +96,17 @@ with browser() as b:
             if tarik: a.latar()
             else: a.tarikan = []; a.titipan[i].pop('tiba', None)
             a.buka(); tenang(a, lap); cek(f'dihapus di laptop tidak hidup lagi (tarik={tarik})', not kata(isi(a.g), k) and not kata(isi(lap), k), isi(lap).get(i))
+        # Dijawab dari notifikasi
+        h = a.g.evaluate("import('/js/ui.js').then(m=>m.tgl())"); hr = lambda x: isi(x).get('hari-' + h, {}); kini = lambda: a.g.evaluate('Date.now()')
+        cek('pilihan dilaporkan ke aplikasi', a.k['pilihan'][:4] == ['Berkesan', 'Produktif', 'Biasa', 'Capek'] and a.k['cek']['bercerita'] is False, a.k['cek']); a.bunuh()
+        dua = [{'tanggal': h, 'waktu': 1, 'overall': 'berkesan'}, {'tanggal': h, 'waktu': 2, 'momen': 'ketemu teman lama'}]; a.jawaban = list(dua); a.buka(); tenang(a, lap)
+        cek('jawaban notifikasi tersimpan dan sampai di laptop', all((hr(x).get('overall'), hr(x).get('momen')) == ('Berkesan', 'ketemu teman lama') for x in (a.g, lap)) and not a.jawaban, [hr(a.g), hr(lap), a.jawaban])
+        a.g.wait_for_timeout(1300); cek('aplikasi tahu momennya sudah terisi', a.k['cek']['bercerita'] is True and a.k['cek']['terisi'] is True, a.k['cek'])
+        a.bunuh(); a.jawaban = list(dua); a.buka(); tenang(a, lap); cek('datang dua kali: tidak dobel', hr(a.g)['momen'] == 'ketemu teman lama', hr(a.g))
+        a.bunuh(); a.jawaban = [{'tanggal': h, 'waktu': 3, 'momen': 'lalu makan bakso'}, {'tanggal': h, 'waktu': 3, 'overall': 'Capek'}, {'tanggal': 'ngawur', 'waktu': 3, 'momen': 'x'}]; a.buka(); tenang(a, lap)
+        cek('momen ditambahkan di bawahnya, overall yang lebih baru tidak ditimpa', hr(lap)['momen'] == 'ketemu teman lama\nlalu makan bakso' and hr(lap)['overall'] == 'Berkesan' and not a.jawaban and 'hari-ngawur' not in isi(a.g), hr(lap))
+        a.g.evaluate("location.hash='#/cerita'"); a.g.wait_for_timeout(300); a.g.get_by_role('button', name='Ubah tulisan').click(); a.g.locator('#h-momen').press_sequentially(' enak'); a.jawaban = [{'tanggal': h, 'waktu': 9e12, 'momen': 'pulang naik kereta'}]
+        a.g.evaluate("AndroidUrusDiri.onmessage({data:JSON.stringify({kabar:'titipan'})})"); a.g.wait_for_timeout(600); cek('dijawab selagi menulis: dua-duanya ada', hr(a.g)['momen'] == a.g.input_value('#h-momen') == 'ketemu teman lama\nlalu makan bakso enak\npulang naik kereta', [hr(a.g), a.g.input_value('#h-momen')]); a.g.evaluate("location.hash='#/hari'"); tenang(a, lap)
         # Tanpa akun
         t = Aplikasi(b); k = baru(); t.bunuh(); t.catat('Sendiri ' + k); t.latar(); t.buka(); t.g.wait_for_timeout(300); cek('tanpa akun: tetap jadi catatan', kata(isi(t.g), k) == 1 and not t.titipan)
         # Cerita harian

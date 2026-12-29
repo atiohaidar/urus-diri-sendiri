@@ -61,14 +61,14 @@ class Jembatan(private val l: Layar) : WebViewCompat.WebMessageListener {
                         // Tanda masuk langsung ke penyimpanan, supaya tidak hilang kalau aplikasinya mati mendadak.
                         if (kue != kueLalu) { CookieManager.getInstance().flush(); kueLalu = kue }
                         Server.keadaan(c, akun, kue, o.getLong("sampai"))
-                        Alarm.dariWeb(c, o.getJSONArray("rutin"), o.getJSONObject("cek"), o.optBoolean("cerita", true))
+                        Alarm.dariWeb(c, o.getJSONArray("rutin"), o.getJSONObject("cek"), o.optBoolean("cerita", true), o.optJSONArray("pilihan"))
                         o.getJSONArray("kunci").let { k -> Sidik.sisakan(c, (0 until k.length()).map { k.getString(it) }.toSet()) }
                     }
                 }
                 "keluar" -> belakang { CookieManager.getInstance().flush(); kueLalu = null; Server.keadaan(c, null, null, 0); Alarm.lupakan(c); Sidik.lupakan(c) }
-                "ambil" -> belakang { JSONObject().put("tarikan", Server.ambilTarikan(c)).put("titipan", JSONArray(Titipan.semua(c))).put("centang", Alarm.centang(c)) }
+                "ambil" -> belakang { JSONObject().put("tarikan", Server.ambilTarikan(c)).put("titipan", JSONArray(Titipan.semua(c))).put("centang", Alarm.centang(c)).put("jawaban", Alarm.jawaban(c)) }
                 "foto" -> belakang { Titipan.foto(c, o.getString("id"))?.let { Base64.encodeToString(it, Base64.NO_WRAP) } }
-                "diambil" -> belakang { o.getJSONArray("titipan").let { a -> for (i in 0 until a.length()) Titipan.hapus(c, a.getString(i)) }; Alarm.centangDiambil(c, o.getInt("centang")) }
+                "diambil" -> belakang { o.getJSONArray("titipan").let { a -> for (i in 0 until a.length()) Titipan.hapus(c, a.getString(i)) }; Alarm.centangDiambil(c, o.getInt("centang")); Alarm.jawabanDiambil(c, o.optInt("jawaban")) }
                 "lepaskan" -> belakang { Server.lepaskan(c) }
                 "titip" -> belakang { Server.titip(c, o) }
 

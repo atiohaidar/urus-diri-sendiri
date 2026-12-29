@@ -17,7 +17,7 @@ const B = {};
 /** Cara munculnya di malam hari: 'atas' halaman Hari ini, 'penuh' satu layar, atau 'sembunyi'. */
 export const caraCerita = () => localStorage.cerita || (localStorage.cekin === 'sembunyi' ? 'sembunyi' : 'atas');
 const malam = h => h === tgl() && new Date().getHours() >= JAM_MALAM;
-const bermomen = isi => !!isi.momen?.trim() || idFoto(isi).length > 0;
+export const bermomen = isi => !!isi.momen?.trim() || idFoto(isi).length > 0;
 export const terjawab = isi => !!isi.overall || bermomen(isi) || adaLama(isi);
 
 /** Pilihan buatan sendiri dibaca dari hari-hari yang memakainya, jadi ikut tersinkron. Yang dibuang muncul lagi kalau dipakai lagi. */
@@ -29,15 +29,28 @@ function pilihanSendiri() {
   }
   return [...pakai].filter(([k, id]) => !(buang.get(k) >= id)).sort((a, b) => a[1] < b[1] ? 1 : -1).map(x => x[0]);
 }
+export const semuaPilihan = () => [...AWAL, ...pilihanSendiri()];
 
 function ubah(h, f) { const isi = { ...isiHari(h), diubah: Date.now() }; f(isi); return tulis(idHari(h), 'hari', isi); }
 const ubahFoto = (h, f) => ubah(h, isi => { isi.foto = { ...isi.foto }; f(isi.foto); });
 
 function pilihOverall(o) {
   const v = o.replace(/\s+/g, ' ').trim(); if (!v) return;
-  const nama = [...AWAL, ...pilihanSendiri()].find(x => x.toLowerCase() === v.toLowerCase()) || v;
   buka = null;
-  ubah(hari, isi => { isi.overall = nama; if (isi.buangPilihan?.[nama]) { isi.buangPilihan = { ...isi.buangPilihan }; delete isi.buangPilihan[nama]; } });
+  ubah(hari, isi => pasangOverall(isi, v));
+}
+function pasangOverall(isi, v) {
+  const nama = isi.overall = semuaPilihan().find(x => x.toLowerCase() === v.toLowerCase()) || v;
+  if (isi.buangPilihan?.[nama]) { isi.buangPilihan = { ...isi.buangPilihan }; delete isi.buangPilihan[nama]; }
+}
+/** Jawaban dari notifikasi Android. Boleh datang dua kali; tulisan yang sudah ada tidak pernah ditimpa. */
+export async function jawabDariKabar({ tanggal, waktu, overall, momen }) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(tanggal)) return;
+  await naskah?.simpan();
+  const lama = isiHari(tanggal), tulisan = (lama.momen || '').trimEnd();
+  // Overall yang diisi sesudah notifikasinya dijawab lebih baru, jadi dibiarkan.
+  if (overall && lama.overall !== overall && !(lama.overall && lama.diubah > waktu)) await ubah(tanggal, isi => pasangOverall(isi, overall));
+  if (momen && !`\n${tulisan}\n`.includes(`\n${momen}\n`)) await ubah(tanggal, isi => { isi.momen = tulisan ? tulisan + '\n' + momen : momen; });
 }
 const buangPilihan = nama => ubah(tgl(), isi => { isi.buangPilihan = { ...isi.buangPilihan, [nama]: 1 }; });
 

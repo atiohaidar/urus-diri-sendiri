@@ -108,7 +108,7 @@ npx wrangler d1 execute DB --local --command "DELETE FROM percobaan"
 
 Folder `android/`: Kotlin biasa, satu pustaka (`androidx.webkit`), APK rilis sekitar 0,35 MB. Layarnya web yang sama di WebView bawaan HP; yang ditambahkan hanya yang tidak bisa dikerjakan browser:
 
-- **Pengingat dan alarm.** Ajakan cerita harian saat Maghrib dan rutin yang ada jamnya. Maghrib dihitung di HP dari kota yang dipilih, tanpa internet dan tanpa izin lokasi. Hanya satu alarm terpasang pada satu waktu.
+- **Pengingat dan alarm.** Ajakan cerita harian saat Maghrib dan rutin yang ada jamnya. Pertanyaannya bisa dijawab langsung dari notifikasi; jawabannya dititipkan di HP lalu disimpan halaman web saat aplikasi dibuka. Maghrib dihitung di HP dari kota yang dipilih, tanpa internet dan tanpa izin lokasi. Hanya satu alarm terpasang pada satu waktu.
 - **Bagikan** teks, tautan, atau foto dari aplikasi lain; **Bicara** dan **Catat cepat** dari panel atas HP. Ditulis ke berkas dulu, jadi aman walau aplikasinya ditutup paksa.
 - **Sidik jari** untuk catatan terkunci. Sandinya disimpan terenkripsi dengan kunci di Android Keystore.
 - **Sinkron di belakang layar**, paling sering tiap empat jam, atau sekali begitu ada internet kalau ada yang belum terkirim. Penggabungan tetap hanya di `public/js/`; aplikasi cuma mengantar paket dan menyimpan tarikan mentah.

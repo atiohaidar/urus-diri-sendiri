@@ -1,0 +1,10 @@
+<!-- Pertanyaan cerita harian di notifikasi: empat pilihan yang sama lebar. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Overall hari ini gimana?" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <TextView android:id="@+id/pilih1" style="@style/PilihanKabar" />
+        <TextView android:id="@+id/pilih2" style="@style/PilihanKabar" android:layout_marginStart="6dp" />
+        <TextView android:id="@+id/pilih3" style="@style/PilihanKabar" android:layout_marginStart="6dp" />
+        <TextView android:id="@+id/pilih4" style="@style/PilihanKabar" android:layout_marginStart="6dp" />
+    </LinearLayout>
+</LinearLayout>

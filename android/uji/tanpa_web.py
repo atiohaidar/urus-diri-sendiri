@@ -1,5 +1,5 @@
 """Bagian Kotlin saja, tanpa membuka layar web: Bagikan, Bicara, sinkron latar, dan pengingat. Jalan juga di emulator yang WebView-nya macet.
-Pakai: python uji/tanpa_web.py [bagikan bicara pengingat]. Tanpa nama: semuanya."""
+Pakai: python uji/tanpa_web.py [bagikan bicara pengingat balas]. Tanpa nama: semuanya."""
 from hp import *
 import tempfile
 P = os.path.join(tempfile.gettempdir(), 'urus-prefs.xml')
@@ -26,7 +26,7 @@ r, kue = api('/api/daftar', {'email': f'nat{uuid.uuid4().hex[:8]}@uji.test', 'sa
 server = lambda: [json.loads(d['isi']) | {'id': d['id']} for d in api('/api/sinkron?sejak=0', None, kue, akun)[0]['data'] if d['isi']]
 mati(); prefs(f'{DATA}/shared_prefs', 'sinkron', [('string', 'akun', akun), ('string', 'kue', kue), ('long', 'sampai', 0)])
 
-BAGIAN = sys.argv[1:] or ['bagikan', 'bicara', 'pengingat']
+BAGIAN = sys.argv[1:] or ['bagikan', 'bicara', 'pengingat', 'balas']
 if 'bagikan' in BAGIAN:
     k = 'K' + uuid.uuid4().hex[:6]; t = time.time(); sh(f"am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Beli susu {k}' -n {PAKET}/.Catat"); hp.ketuk('Simpan')
     cek('Bagikan: satu ketukan, tersimpan sebagai berkas', sampai(lambda: any(k in x['teks'] for x in titipan())), titipan())
@@ -57,4 +57,23 @@ if 'pengingat' in BAGIAN:
     alarm = lambda: sorted(set(re.findall(r'(Alarm\{\w+) type \d+ (?:when|origWhen) \d+ (?:whenElapsed \d+ )?'+re.escape(PAKET)+r'\}', sh('dumpsys alarm'))))      # dicacah per alarm: dumpsys menulis satu alarm di beberapa tempat
     pengingat({'tanggal': hari, 'sudah': ['r1'], 'terisi': True}); a = sampai(alarm); pengingat({'tanggal': hari, 'sudah': ['r1'], 'terisi': True}, 'false'); time.sleep(5); b = alarm()
     cek('satu alarm terpasang', a and len(a) == 1, a); cek('tetap satu waktu cerita disembunyikan', len(b) == 1, b)
+if 'balas' in BAGIAN:
+    # Pertanyaan cerita dijawab langsung dari notifikasinya, dengan aplikasi mati.
+    def tanya(cerita=None):
+        sh(f'am force-stop {PAKET}'); time.sleep(1); kini = int(time.time() * 1000)
+        prefs(JADWAL, 'jadwal', [('string', 'tunda', json.dumps([{'waktu': kini - 60_000, 'jenis': 'cekin', 'id': 'cekin', 'nama': ''}])), ('boolean', 'cekin', 'true'), ('string', 'kota', 'Jakarta'), ('long', 'terakhir', kini - 600_000)])
+        sh(f'am broadcast --include-stopped-packages -a io.github.atiohaidar.urusdiri.BUNYI -n {PAKET}/.Pengingat'); return sampai(lambda: 'Overall hari ini gimana?' in kabar(), 10)
+    jawaban = lambda: json.loads((re.search(r'name="jawaban">([^<]*)<', sh(f'cat {JADWAL}/jadwal.xml')) or [0, '[]'])[1].replace('&quot;', '"'))
+    def potret(n):
+        if os.environ.get('SIMPAN_LAYAR'): open(f"{os.environ['SIMPAN_LAYAR']}/{n}.png", 'wb').write(subprocess.run(['adb', '-s', 'emulator-5584', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+    import subprocess
+    cek('pertanyaannya muncul', tanya(), kabar()); time.sleep(.5); potret('balas-0'); time.sleep(6); sh('cmd statusbar expand-notifications'); time.sleep(1.5); potret('balas-1'); p = hp.pohon(); cek('keempat pilihan tampil', all(f'text="{x}"' in p for x in ('Berkesan', 'Produktif', 'Biasa', 'Capek')))
+    hp.ketuk('Berkesan')
+    cek('pilihan diketuk: tersimpan tanpa membuka aplikasi', sampai(lambda: [j.get('overall') for j in jawaban()] == ['Berkesan'], 10) and 'Layar' not in sh('dumpsys window | grep mCurrentFocus'), jawaban())
+    cek('lalu menanyakan momennya di tempat yang sama', sampai(lambda: 'Momen apa' in kabar(), 10) and 'Overall' not in kabar(), kabar()); time.sleep(1); potret('balas-2')
+    hp.ketuk('Tulis'); time.sleep(1); sh("input text 'ketemu%steman%slama'"); time.sleep(.5); potret('balas-3'); sh('input keyevent 66')
+    cek('momennya tersimpan', sampai(lambda: [j.get('momen') for j in jawaban()] == [None, 'ketemu teman lama'], 10), jawaban()); time.sleep(.6); potret('balas-4')
+    cek('notifikasinya pergi sendiri', sampai(lambda: not kabar(), 12), kabar()); sh('cmd statusbar collapse')
+    hp.buka(); cek('dibuka: masuk ke Cerita hari ini', sampai(lambda: any(v.get('overall') == 'Berkesan' and v.get('momen') == 'ketemu teman lama' for v in hp.isi().values()), 20), hp.isi())
+    cek('titipannya sudah kosong', sampai(lambda: not jawaban(), 5), jawaban())
 print('      permintaan jaringan:', jalur.hitung); sys.exit(1 if __import__('alat').gagal else 0)
