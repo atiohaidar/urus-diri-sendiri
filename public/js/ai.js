@@ -22,7 +22,7 @@ export const PENYEDIA = {
     siap: 'Masuk dengan akun Google, lalu setujui syaratnya. Hanya untuk usia 18 tahun ke atas.', tombol: 'Pakai kunci yang sudah ada di sana, atau tekan “Create API key” dan isi nama apa saja. Lalu salin kuncinya.',
     harga: 'Gratis selama kamu tidak memasang pembayaran di Google. Kalau batas hariannya habis, coba lagi besok.',
     saran: [['gemini-helium', 'Gemini Helium'], ['gemini-3.8-flash', 'Gemini 3.8 Flash, lebih murah'], ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite, paling murah']],
-    ingat: 'Di Gemini gratis, isi yang dikirim boleh dipakai Google untuk mengembangkan produknya, dan petugasnya bisa ikut membaca. Google sendiri meminta jangan mengirim hal pribadi. Tandai dulu catatan pribadimu “Jangan dibaca AI”, atau pakai yang berbayar.' },
+    ingat: 'Di Gemini gratis, isi yang dikirim boleh dipakai Google untuk mengembangkan produknya, dan petugasnya bisa ikut membaca. Google sendiri meminta jangan mengirim hal pribadi. Pilih dulu catatan yang rahasia, atau pakai yang berbayar.' },
   openai: { nama: 'ChatGPT', oleh: 'OpenAI', jalur: 'respon', alamat: 'https://api.openai.com/v1', ambil: 'https://platform.openai.com/api-keys', contoh: 'sk-…',
     saran: [['gpt-6.2-sol', 'GPT-6.2 Sol'], ['gpt-6.3-astra', 'GPT-6.3 Astra, paling teliti'], ['gpt-6-luna', 'GPT-6 Luna, paling murah']] },
   openrouter: { nama: 'OpenRouter', oleh: 'banyak model', jalur: 'obrol', alamat: 'https://openrouter.ai/api/v1', ambil: 'https://openrouter.ai/keys', contoh: 'sk-or-…', cek: '/key', pikiran: 'reasoning_details',

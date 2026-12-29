@@ -108,6 +108,7 @@ export async function bukaAturAi(saatTutup) {
         : el('section', {}, el('p', {}, 'Tanya apa saja tentang isi catatanmu, dan minta tulisanmu dirapikan. Disiapkan sekali saja, sekitar 5 menit.')),
       (!ada || ganti) && el('section', {}, el('h2', {}, 'Pilih AI-nya'), el('div', { class: 'pilih-ai' }, Object.entries(PENYEDIA).filter(([, x]) => x.pilih).map(([k, x]) => el('button', { type: 'button', 'aria-pressed': String(k === id), 'data-ai': k, onclick: async () => { await gantiPenyedia(k); wadah.querySelector(`[data-ai=${k}]`)?.focus(); } },
         el('b', {}, `${x.nama} dari ${x.oleh}`, el('i', {}, x.pilih[0])), el('span', {}, x.pilih[1])))), hargaKet, p.ingat && el('p', { class: 'awas' }, p.ingat),
+        id === 'gemini' && el('button', { type: 'button', class: 'garis', onclick: pilihRahasia }, 'Pilih catatan yang rahasia'),
         el('details', { open: !p.pilih || !!wadah.querySelector('details')?.open }, el('summary', {}, 'AI lain dan pilihan model'), el('div', { class: 'ai-isian' }, ...pilihan))),
       ada && !ganti
         ? el('section', { class: 'ai-isian' }, ...pilihan, hargaKet, p.ingat && el('p', { class: 'awas' }, p.ingat), el('div', { class: 'tombol kiri' },
