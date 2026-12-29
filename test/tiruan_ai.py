@@ -20,6 +20,7 @@ def terakhir(d):
 def rencana(d):
     """-> (teks, alat, cara)"""
     t, h = terakhir(d)
+    if '<corat>' in t: return 'Siapa yang paling butuh ini?\n\nIdemu bagus.', None, 'biasa'
     if 'merapikan catatan' in json.dumps(d.get('system') or d.get('instructions') or d['messages'][0]['content']):
         if 'PUTUS' in t: return 'Setengah', None, 'putus'
         if 'LAMBAT' in t: time.sleep(1.5)

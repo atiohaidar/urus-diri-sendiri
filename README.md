@@ -21,13 +21,24 @@ Buka http://localhost:8797. Tanpa akun pun semuanya jalan; akun hanya untuk sink
 - Sebelum bagian yang agak panjang terhapus, isi lamanya disimpan di perangkat itu (menu ⋯ → Versi sebelumnya, paling banyak 20 per catatan).
 - Foto dikecilkan di perangkat sebelum disimpan, umumnya 120–250 KB, lalu masuk ke D1.
 
+### Corat-coret
+
+Satu ide satu kiriman, seperti mengobrol dengan diri sendiri. Masuknya dari catatan yang masih kosong ("Corat-coret dulu"), jadi tidak ada tombol tulis tambahan. Hasilnya catatan biasa dengan satu data tambahan:
+
+- **`teks` tetap satu-satunya isi.** Tiap gelembung adalah satu baris atau lebih di `teks`, jadi pencarian, ekspor, kunci, AI, editor, dan versi lama aplikasi membacanya tanpa perlu tahu apa-apa.
+- **`corat` hanya mencatat pemiliknya**, dengan kunci per gelembung: waktunya (`w`), sidik pendek tiap barisnya (`s`), dan catatan yang dibuat darinya (`ke`). Tidak ada salinan tulisan di sana.
+- **Diedit di editor biasa:** baris lama dan baru dicocokkan, jadi gelembung yang disunting atau dipindah tetap memegang waktunya, dan baris baru jadi gelembung baru. Kalau versi lama aplikasi hanya mengubah `teks`, pencocokannya dilakukan saat dibaca, dengan ID yang sama di semua perangkat.
+- **Digabung per gelembung** (`gabungCorat`), bukan per baris: "beli" dan "beli susu" dari dua perangkat tetap dua ide, dan yang baru diurutkan menurut waktunya.
+- **Dikunci:** `corat` dibuang supaya tidak ada jejak isinya, jadi catatannya menjadi catatan biasa.
+- Ketikan yang belum dikirim dititipkan di perangkat (toko `meta`, kunci `draf`) dan ikut tersimpan saat halamannya ditinggal.
+
 ### Kunci catatan
 
 Isinya diacak di perangkat dengan sandi kunci (PBKDF2 600.000 putaran, AES-256-GCM). Server hanya menerima acakannya, dan sandinya tidak disimpan di mana pun, jadi **kalau lupa, isinya tidak bisa dikembalikan**. Yang tidak ikut diacak: nama di daftar, folder, waktu, dan foto. Kalau dua perangkat mengubahnya bersamaan, kedua versi dibawa dan digabung saat kuncinya dibuka. Menghapus selamanya butuh sandinya; kalau lupa, buang saja ke Sampah dan catatannya terhapus sendiri setelah 30 hari. Versi sebelum dikunci bisa saja masih ada di cadangan otomatis D1 (Time Travel) sampai masanya habis.
 
 ### AI (pilihan, bawaannya mati)
 
-Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu ada halaman "Tanya" untuk bertanya tentang isi catatannya, dan "Rapikan tulisan" di menu ⋯.
+Pengguna memasukkan kunci API miliknya sendiri di Pengaturan → AI. Sesudah itu ada halaman "Tanya" untuk bertanya tentang isi catatannya, "Rapikan tulisan" di menu ⋯, dan "Tanya AI" di corat-coret: AI bertanya balik satu pertanyaan pendek tentang ide-ide di halaman itu saja (paling banyak 40 yang terakhir), dan tidak disimpan kecuali diminta.
 
 - **Langsung ke penyedia.** Perangkat memanggil Claude, Gemini, ChatGPT, OpenRouter, DeepSeek, GLM, atau Qwen tanpa lewat server aplikasi ini. Alamat yang boleh dihubungi dibatasi `connect-src` di `public/_headers`; penyedia baru harus ditambahkan di sana dan di `PENYEDIA` (`public/js/ai.js`).
 - **Kunci hanya di perangkat** (IndexedDB, toko `meta`). Tidak ikut sinkron, cadangan, atau catatan, dan terhapus saat keluar akun. Kuncinya tidak diacak, jadi orang yang memegang perangkatnya bisa memakainya.
@@ -57,6 +68,7 @@ Aplikasi ini tidak mengirim email. Saat membuat akun muncul kode pemulihan; hany
 | `public/js/ai.js`, `ai-data.js`, `ai-kerja.js` | AI: penyedia, yang boleh dibaca dan alat cari, obrolan dan rapikan |
 | `public/js/tanya.js`, `rapikan.js`, `ai-atur.js` | Layar AI |
 | `public/js/cerita.js`, `suara.js` | Cerita harian (`#/cerita` membukanya satu layar penuh) dan ucapan jadi tulisan. Suara hanya ada kalau aplikasi Android menyediakan `window.urusDiriSuara()` |
+| `public/js/corat.js`, `gelembung.js` | Layar corat-coret (`#/corat/…`), dan data gelembungnya: mencocokkan dengan `teks`, menggabungkan |
 | `public/js/catatan.js`, `hari.js`, `riwayat.js`, `masuk.js`, `atur.js`, `impor.js` | Layar: catatan, hari ini, Diary, halaman masuk, pengaturan, impor |
 
 ## Tes
@@ -72,6 +84,7 @@ python test/ui_editor.py            # atau: ui_editor.py webkit / firefox
 python test/ui_sinkron.py
 python test/ui_lain.py
 python test/ui_cerita.py
+python test/ui_corat.py             # juga: webkit / firefox, lalu layar / sinkron untuk salah satu bagiannya
 python test/ui_aman.py              # kode pemulihan, ganti sandi, versi sebelumnya
 python test/ui_akun.py              # masuk, keluar, akun sama, akun beda
 python test/ui_cari.py
