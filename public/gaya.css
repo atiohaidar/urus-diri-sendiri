@@ -443,6 +443,10 @@ a.garis {
   background: var(--ok-bg);
   color: var(--ok-ink);
 }
+.alat button[data-dengar] {
+  background: var(--accent);
+  color: var(--on-dark);
+}
 .alat a {
   flex: none;
   font: 700 13px var(--display);

@@ -5,7 +5,7 @@ import { Editor } from './editor.js';
 import { Naskah, NaskahKunci } from './naskah.js';
 import * as gembok from './kunci.js';
 import { siapkanCari, bukaCari, tutupCari, segarkanCari } from './cari.js';
-import { polosBaris, keluarkan } from './teks.js';
+import { polosBaris, keluarkan, tulisBaris, tulisGaya } from './teks.js';
 import { iniCorat, iniKolam, gelembung, selaras } from './gelembung.js';
 import { bidangSandi } from './atur.js';
 import { boleh } from './ai-data.js';
@@ -13,6 +13,7 @@ import { aiNyala } from './ai-atur.js';
 import { bukaRapikan } from './rapikan.js';
 import { tagDari, pilihTag } from './tag.js';
 import { bukaRiwayat, hariDiary } from './riwayat.js';
+import { bisaSuara, dengarkan } from './suara.js';
 import { $, el, ikon, kabar, menu, dialog, tanya, isian, tgl, geser, fmt } from './ui.js';
 
 export const SEMUA = 'semua';
@@ -1001,6 +1002,8 @@ function kepala() {
   $('#chip-map').textContent = adaMap(isi.folder) ? semua.get(isi.folder).isi.nama : '+ Folder';
   $('#chip-map').hidden = !!isi.buang;
   $('#alat').hidden = !!isi.buang;
+  // Ucapan dititipkan dulu di HP tanpa diacak, jadi catatan terkunci tidak memakainya.
+  $('#alat [data-a=bicara]').hidden = !bisaSuara() || !!isi.kunci;
   $('#di-sampah').hidden = !isi.buang;
   $('#buka-corat').hidden = !iniCorat(isi);
   if (editor.aktif === !!isi.buang) editor.aktif = !isi.buang;
@@ -1063,6 +1066,55 @@ async function tambahFoto(files) {
   const untuk = dibuka;
   const id = await simpanGambar(files);
   if (id.length && dibuka === untuk) editor.sisipFoto(id);
+}
+
+// ---------- bicara ----------
+let dengar = 0;
+function gambarDengar() {
+  const b = $('#alat [data-a=bicara]');
+  b.toggleAttribute('data-dengar', !!dengar);
+  b.setAttribute('aria-label', dengar ? 'Berhenti mendengarkan' : 'Bicara');
+}
+/** Sedang menulis: ucapannya masuk di kursor. Hanya membaca: jadi baris baru paling bawah. */
+async function bicara() {
+  if (dengar) {
+    dengar = 0;
+    return gambarDengar();
+  }
+  const n = (dengar = Date.now());
+  const untuk = dibuka;
+  const kursor = document.activeElement === $('#editor') ? editor.kursor() : null;
+  gambarDengar();
+  let teks = '';
+  try {
+    teks = await dengarkan();
+    if (!teks && n === dengar) kabar('Belum kedengaran. Coba lagi, atau tulis saja.');
+  } catch (e) {
+    console.error(e);
+    if (n === dengar) kabar('Suara belum bisa dipakai. Tulis saja dulu, ya.');
+  }
+  if (n !== dengar) return; // dibatalkan
+  dengar = 0;
+  gambarDengar();
+  if (!teks) return;
+  const isi = semua.get(untuk)?.isi;
+  if (dibuka === untuk && naskah && editor.aktif && !isi?.kunci) {
+    editor.ucapan(teks, kursor && (editor.kursor() || kursor));
+    await simpanSekarang();
+    if (!kursor) kabar('Ditambahkan di bawah.', 'Urungkan', () => dibuka === untuk && editor.urung());
+    return;
+  }
+  // Catatannya keburu ditutup, dikunci, atau dibuang: ucapannya jangan hilang.
+  const kini = Date.now();
+  const id = idBaru('c');
+  await tulis(id, 'catatan', {
+    teks: tulisBaris({ t: 'p', isi: tulisGaya([{ s: teks }]) }),
+    dibuat: kini,
+    diubah: kini,
+  });
+  kabar('Ucapanmu disimpan jadi catatan baru.', 'Lihat', () => {
+    location.hash = alamat(id);
+  });
 }
 
 // ---------- pasang ----------
@@ -1132,6 +1184,7 @@ export function siapkan() {
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'tebal') editor.tebal();
     else if (a === 'foto') $('#pilih-foto').click();
+    else if (a === 'bicara') bicara();
     else if (a) editor.jenis(a);
   });
   $('#editor').addEventListener('blur', () =>

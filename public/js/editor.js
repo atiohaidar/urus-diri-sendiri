@@ -757,6 +757,40 @@ export class Editor {
   sisipFoto(ids) {
     this.sisip(ids.map(id => tulisBaris({ t: 'f', isi: id })).join('\n') + '\n');
   }
+  /**
+   * Taruh ucapan persis seperti terdengar. Dengan `p` di kursor itu, tanpa `p` di baris baru paling bawah.
+   * Yang di bawah tidak menyentuh pilihan, supaya papan ketik HP tidak ikut muncul.
+   */
+  ucapan(s, p) {
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) return;
+    this.#ubah(() => {
+      if (p) {
+        this.keKursor(p);
+        const k = this.#buangPilihan();
+        const b = k && this.el.children[k.b];
+        if (b && b.dataset.t !== 'f') {
+          const isi = b.textContent;
+          const depan = /\S$/.test(isi.slice(0, k.o)) ? ' ' : '';
+          const belakang = /^[\p{L}\p{N}]/u.test(isi.slice(k.o)) ? ' ' : '';
+          const r = document.createRange();
+          r.setStart(...this.#simpul(b, k.o));
+          r.collapse(true);
+          r.insertNode(document.createTextNode(depan + s + belakang));
+          b.normalize();
+          b.querySelectorAll('br').forEach(x => x.remove());
+          return this.keKursor({ b: k.b, o: k.o + depan.length + s.length }, true);
+        }
+      }
+      const z = this.el.lastElementChild;
+      const t = DAFTAR.has(z?.dataset.t) ? z.dataset.t : 'p';
+      const baru = this.#blok({ t, lv: +z?.dataset.lv || 0, isi: tulisGaya([{ s }]) });
+      if (z && z.dataset.t !== 'f' && !z.textContent) z.replaceWith(baru);
+      else this.el.append(baru);
+      this.tampilkan();
+      baru.scrollIntoView({ block: 'nearest' });
+    });
+  }
   /** Sisipkan teks berformat di kursor. */
   sisip(teks) {
     if (!this.kursor()) this.fokus();

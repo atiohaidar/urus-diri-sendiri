@@ -142,6 +142,7 @@ python test/ui_kunci.py
 python test/ui_ai.py                # penyedia AI tiruan, tanpa kunci asli; butuh openssl. Juga: webkit / firefox
 python test/ui_ai_sinkron.py        # AI bertemu sinkron: dua perangkat, offline, ganti akun
 python test/ui_sambung.py           # Sambungkan ke Claude: halaman izin, service worker, dua perangkat
+python test/ui_mik.py               # tombol Bicara di catatan biasa
 python test/ui_peta.py              # tag dan peta tag. Juga: webkit / firefox
 python test/ui_foto.py              # butuh pip install pillow
 python test/ui_panjang.py 2000 6    # 2.000 baris, CPU diperlambat 6 kali
