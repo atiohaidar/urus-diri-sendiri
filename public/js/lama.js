@@ -82,7 +82,7 @@
     tambahCatat('GALAT ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)),
   );
   if (cek) {
-    for (const j of ['touchstart', 'click'])
+    for (const j of ['touchstart', 'touchend', 'touchcancel', 'click'])
       addEventListener(
         j,
         e => {
@@ -106,6 +106,51 @@
       if (!cek && papan) papan.remove();
     }, 500);
   }, 8000);
+
+  // Di sebagian iPad, sentuhan sampai ke tombol tetapi Safari tidak pernah mengirim kliknya. Ketukan singkat yang
+  // tidak bergeser langsung dijadikan klik; preventDefault mencegah klik kedua dari Safari.
+  if (/iPad|Macintosh/.test(navigator.userAgent) && 'ontouchstart' in window) {
+    let awal = null;
+    const sasaran = t => {
+      if (!t.closest) return null;
+      if (t.tagName === 'DIALOG') return t;
+      const x = t.closest('button, a[href], summary, label, input, textarea, select, [contenteditable=true]');
+      if (!x || x.disabled) return null;
+      if (x.matches('button, a[href], summary')) return x;
+      const i = x.tagName === 'LABEL' ? x.control : x;
+      return i && /^(checkbox|radio)$/.test(i.type) && !i.disabled ? i : null; // kolom tulis tetap diurus Safari
+    };
+    addEventListener(
+      'touchstart',
+      e => {
+        const t = e.touches[0];
+        awal = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, saat: Date.now(), ke: sasaran(e.target) } : null;
+      },
+      { capture: true, passive: true },
+    );
+    addEventListener(
+      'touchmove',
+      e => {
+        const t = e.touches[0];
+        if (awal && Math.hypot(t.clientX - awal.x, t.clientY - awal.y) > 12) awal = null;
+      },
+      { capture: true, passive: true },
+    );
+    addEventListener('touchcancel', () => (awal = null), { capture: true, passive: true });
+    addEventListener(
+      'touchend',
+      e => {
+        const a = awal;
+        awal = null;
+        if (!a || !a.ke || !a.ke.isConnected || !e.cancelable || Date.now() - a.saat > 600) return;
+        e.preventDefault();
+        const fokus = document.activeElement;
+        if (fokus && fokus.matches('input, textarea') && !a.ke.closest('form')) fokus.blur();
+        a.ke.click();
+      },
+      { capture: true, passive: false },
+    );
+  }
 
   if (window.HTMLDialogElement && HTMLDialogElement.prototype.showModal) return;
 
