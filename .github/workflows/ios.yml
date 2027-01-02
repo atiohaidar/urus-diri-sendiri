@@ -1,0 +1,23 @@
+name: Aplikasi iOS
+
+on:
+  push:
+    branches: [ios]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ios/bangun.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UrusDiri-ipa
+          path: ios/build/UrusDiri.ipa
+          if-no-files-found: error
