@@ -41,7 +41,91 @@
     }
   });
 
+  // Kalau aplikasi gagal mulai, tampilkan sebabnya; tanpa ini halamannya cuma terlihat bertombol mati.
+  // Dengan alamat /?cek, setiap ketukan dan galat ikut ditampilkan.
+  const cek = /[?&]cek\b/.test(location.search);
+  const catat = [];
+  let papan;
+  const tampil = () => {
+    if (!document.body) return;
+    if (!papan) {
+      papan = document.createElement('pre');
+      papan.style.cssText =
+        'position:fixed;left:8px;right:8px;bottom:80px;z-index:9999;margin:0;padding:10px;border-radius:8px;' +
+        'background:#1c1d1b;color:#fff;font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word;pointer-events:none';
+    }
+    if (!papan.isConnected) document.body.append(papan);
+    papan.textContent = [
+      window.sudahJalan ? 'Aplikasi: jalan' : 'Aplikasi belum bisa mulai. Coba muat ulang, atau kirim foto layar ini.',
+      navigator.userAgent,
+      ...catat.slice(-8),
+    ].join('\n');
+  };
+  const tambahCatat = t => {
+    catat.push(t);
+    if (cek) tampil();
+  };
+  addEventListener(
+    'error',
+    e =>
+      tambahCatat(
+        'GALAT ' +
+          (e.message || 'gagal memuat ' + (e.target.src || e.target.href)) +
+          ' ' +
+          (e.filename || '') +
+          ':' +
+          (e.lineno || ''),
+      ),
+    true,
+  );
+  addEventListener('unhandledrejection', e =>
+    tambahCatat('GALAT ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)),
+  );
+  if (cek) {
+    for (const j of ['touchstart', 'click'])
+      addEventListener(
+        j,
+        e => {
+          const t = e.target.closest ? e.target.closest('button, a, dialog') || e.target : e.target;
+          tambahCatat(j + ' ' + (t.tagName || '') + ' ' + (t.id || t.getAttribute?.('class') || ''));
+        },
+        { capture: true, passive: true },
+      );
+    if (window.caches)
+      caches
+        .keys()
+        .then(k => tambahCatat('Simpanan: ' + k.join(', ')))
+        .catch(() => {});
+    setInterval(tampil, 1000);
+  }
+  setTimeout(() => {
+    if (!window.sudahJalan && !document.querySelector('.macet')) tampil();
+    const t = setInterval(() => {
+      if (!window.sudahJalan) return;
+      clearInterval(t);
+      if (!cek && papan) papan.remove();
+    }, 500);
+  }, 8000);
+
   if (window.HTMLDialogElement && HTMLDialogElement.prototype.showModal) return;
+
+  // iPadOS 14.6: IndexedDB bisa menggantung saat halaman baru dibuka, sampai "dibangunkan" berulang kali.
+  window.bangunkanDb = () =>
+    new Promise(ok => {
+      if (!indexedDB.databases) return ok();
+      let n = 0;
+      const coba = () => {
+        if (++n > 50) selesai();
+        else indexedDB.databases().then(selesai, selesai);
+      };
+      const t = setInterval(coba, 100);
+      const selesai = () => {
+        clearInterval(t);
+        ok();
+      };
+      coba();
+    });
+
   const gaya = document.createElement('style');
   gaya.textContent =
     'dialog{display:block;position:fixed;top:0;right:0;bottom:0;left:0;margin:auto;width:fit-content;height:fit-content;' +

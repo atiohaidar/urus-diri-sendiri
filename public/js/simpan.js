@@ -42,7 +42,8 @@ export const idBaru = awalan =>
   Date.now().toString(36) +
   [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(36).padStart(2, '0')).join('');
 
-function buka() {
+async function buka() {
+  await self.bangunkanDb?.(); // hanya di Safari lama, lihat lama.js
   return new Promise((ok, gagal) => {
     const r = indexedDB.open('urus-diri-2', 3);
     r.onupgradeneeded = e => {

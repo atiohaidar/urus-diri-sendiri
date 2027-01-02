@@ -228,6 +228,7 @@ async function jalankan() {
     f();
   }
   if (window.AndroidUrusDiri) await import('./android.js').then(a => a.pasang()).catch(console.error); // hanya di aplikasi Android
+  window.sudahJalan = true; // dibaca lama.js
   mulai();
   pasangPekerja();
   navigator.storage?.persist?.().catch(() => {});
