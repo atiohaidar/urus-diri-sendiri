@@ -10,6 +10,7 @@
     "tabel": "wrangler d1 migrations apply DB --remote"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "wrangler": "^4.175.0"
   }
 }

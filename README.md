@@ -1,7 +1,7 @@
 # Urus Diri
 
 Catatan yang selalu terbuka, juga saat offline, ditambah halaman "Hari ini" untuk tugas, rutin, dan cerita harian.
-HTML, CSS, dan JavaScript biasa, tanpa framework. `npm run build` hanya menyalin berkas ke `dist/`, tidak mengubah isinya. Servernya Cloudflare Pages Functions dengan database D1.
+HTML, CSS, dan JavaScript biasa, tanpa framework. `npm run build` menyalin berkas ke `dist/` dan menurunkan sintaksnya supaya jalan di Safari 14 (`public/js/lama.js` menambal fungsi yang belum ada). Servernya Cloudflare Pages Functions dengan database D1.
 
 ## Menjalankan di komputer sendiri
 
