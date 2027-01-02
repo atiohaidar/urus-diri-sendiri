@@ -5,7 +5,7 @@ const akar = new URL('../public/', import.meta.url);
 const berkas = readdirSync(akar, { recursive: true, withFileTypes: true })
   .filter(f => f.isFile())
   .map(f => (f.parentPath + '/' + f.name).replaceAll('\\', '/').split('/public/').at(-1).replace(/^\/+/, ''))
-  .filter(f => !['sw.js', '_headers'].includes(f))
+  .filter(f => !['sw.js', '_headers', 'robots.txt', 'sitemap.xml', 'llms.txt'].includes(f))
   .sort();
 // Sidik tiap berkas, supaya versi baru hanya mengunduh yang isinya berubah. Akhir baris Windows disamakan dulu.
 const isi = f => {

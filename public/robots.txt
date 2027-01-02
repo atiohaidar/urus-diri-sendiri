@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://urus-diri-sendiri.pages.dev/sitemap.xml
